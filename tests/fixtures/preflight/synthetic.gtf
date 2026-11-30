@@ -1,0 +1,9 @@
+# Artificial annotation for synthetic.fa
+chr1	fixture	gene	1	200	.	+	.	gene_id "toy_gene_1"; gene_name "Toy1";
+chr1	fixture	transcript	1	200	.	+	.	gene_id "toy_gene_1"; transcript_id "toy_tx_1";
+chr1	fixture	exon	1	50	.	+	.	gene_id "toy_gene_1"; transcript_id "toy_tx_1"; exon_number "1";
+chr1	fixture	exon	151	200	.	+	.	gene_id "toy_gene_1"; transcript_id "toy_tx_1"; exon_number "2";
+chr2	fixture	gene	11	50	.	-	.	gene_id "toy_gene_2"; gene_name "Toy2";
+chr2	fixture	transcript	11	50	.	-	.	gene_id "toy_gene_2"; transcript_id "toy_tx_2";
+chr2	fixture	exon	41	50	.	-	.	gene_id "toy_gene_2"; transcript_id "toy_tx_2"; exon_number "1";
+chr2	fixture	exon	11	20	.	-	.	gene_id "toy_gene_2"; transcript_id "toy_tx_2"; exon_number "2";

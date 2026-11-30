@@ -1,0 +1,6 @@
+# synthetic problems
+chr1	100	200	peak_1	500	+	10.5	8.2	7.1	50
+chr1	250	240	bad_interval	500	+	10	8	7	-1
+chr1	300	400	bad_score	oops	+	10	8	7	500
+chr2	0	50	bad_fields	1001	x	10	nan	7	-2
+chr1	450	500	reappears	0	.	1	2	3	-1
