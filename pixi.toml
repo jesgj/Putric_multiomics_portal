@@ -1,0 +1,12 @@
+[workspace]
+name = "multiomics-atlas"
+channels = ["conda-forge", "bioconda"]
+platforms = ["linux-64"]
+
+[dependencies]
+python = "3.12.*"
+samtools = "*"
+deeptools = "*"
+ucsc-bedtobigbed = "*"
+ucsc-bigbedinfo = "*"
+ucsc-bigbedtobed = "*"
