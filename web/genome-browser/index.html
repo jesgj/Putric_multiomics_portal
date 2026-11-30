@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <link rel="icon" href="data:,">
+    <title>Synthetic genome browser · Multi-omics Atlas</title>
+    <script type="module" src="/src/genome-browser.js"></script>
+  </head>
+  <body>
+    <div class="browser-shell">
+      <header class="browser-header">
+        <div>
+          <a class="back-link" href="../">← Multi-omics Atlas</a>
+          <p class="eyebrow">Local GenomeSpy prototype</p>
+          <h1>Synthetic genome browser</h1>
+          <p class="intro">
+            A self-contained browser for the test-fixture coordinate system.
+            The assembly, annotation, peaks, and signal are synthetic; no study
+            data or reviewer material is bundled here.
+          </p>
+        </div>
+        <span class="synthetic-badge">Synthetic / local</span>
+      </header>
+
+      <main>
+        <section class="browser-toolbar" aria-label="Genome navigation">
+          <form id="locus-form" class="locus-form" novalidate>
+            <label for="locus-input">Locus</label>
+            <div class="input-row">
+              <input
+                id="locus-input"
+                name="locus"
+                type="text"
+                inputmode="text"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="chr1:1-500"
+                aria-describedby="locus-help"
+              >
+              <button type="submit">Go</button>
+            </div>
+            <p id="locus-help" class="hint">
+              Enter a contig, a 1-based inclusive interval
+              (<code>chr1:101-200</code>), a single position, or
+              <code>*</code> for the whole genome.
+            </p>
+            <p id="navigation-message" class="message" role="alert" hidden></p>
+          </form>
+
+          <div class="select-form">
+            <label for="chromosome-select">Contig</label>
+            <div class="input-row">
+              <select id="chromosome-select"></select>
+              <button id="whole-genome" type="button">Whole genome</button>
+            </div>
+            <p class="hint">Contigs and sizes come from the local chrom.sizes asset.</p>
+          </div>
+        </section>
+
+        <div class="browser-layout">
+          <section class="viewer-panel" aria-labelledby="viewer-title">
+            <h2 id="viewer-title" class="sr-only">GenomeSpy tracks</h2>
+            <p id="genome-status" class="status" role="status">
+              Loading synthetic tracks…
+            </p>
+            <div
+              id="genome-view"
+              class="genome-view"
+              aria-label="GenomeSpy synthetic genome browser"
+            ></div>
+          </section>
+
+          <aside class="sidebar" aria-labelledby="feature-search-title">
+            <h2 id="feature-search-title">Search synthetic features</h2>
+            <form id="feature-search-form" role="search">
+              <label for="feature-query">Gene or peak</label>
+              <input
+                id="feature-query"
+                name="feature"
+                type="search"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="GENE_A or peak_1"
+                aria-describedby="feature-hint"
+              >
+            </form>
+            <p id="feature-hint" class="hint">
+              Genes and called ATAC peaks from the bundled synthetic annotation.
+            </p>
+            <ul id="feature-results" class="feature-results" aria-live="polite"></ul>
+
+            <section class="legend-card" aria-labelledby="legend-title">
+              <h3 id="legend-title">What is shown</h3>
+              <ul>
+                <li><strong>Gene models:</strong> synthetic gene spans and exons.</li>
+                <li><strong>ATAC peaks:</strong> narrowPeak-style intervals, coloured by score.</li>
+                <li><strong>WGBS signal:</strong> bedGraph-style values, shown as supplied.</li>
+              </ul>
+              <p>
+                Coordinates in the input are 1-based inclusive; GenomeSpy uses
+                0-based half-open intervals internally.
+              </p>
+            </section>
+          </aside>
+        </div>
+      </main>
+
+      <footer class="browser-footer">
+        <p>
+          Local prototype built from synthetic fixtures. See the
+          <a href="../">atlas portal</a> for release status.
+        </p>
+      </footer>
+    </div>
+    <noscript>This browser requires JavaScript and WebGL2 or Canvas2D.</noscript>
+  </body>
+</html>

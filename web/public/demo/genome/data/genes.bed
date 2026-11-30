@@ -1,0 +1,7 @@
+chr1	60	240	GENE_A	0	+
+chr1	280	470	GENE_B	0	-
+chr1	560	760	GENE_C	0	+
+chr1	820	960	GENE_D	0	-
+chr2	20	200	GENE_E	0	+
+chr2	260	470	GENE_F	0	-
+chrM	120	620	MT_GENE	0	+

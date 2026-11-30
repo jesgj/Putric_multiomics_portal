@@ -1,0 +1,11 @@
+{
+  "release": null,
+  "assemblyId": null,
+  "genomeSpec": "genome/spec.json",
+  "featureIndex": "search/manifest.json",
+  "trackManifest": "data/track-manifest.tsv",
+  "singleNucleusAppUrl": null,
+  "enaAccession": null,
+  "arrayExpressAccessions": [],
+  "releaseDoi": null
+}

@@ -1,0 +1,372 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #172d2a;
+  background: #f4f7f5;
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+a {
+  color: #075c4e;
+}
+
+a:hover {
+  color: #083f37;
+}
+
+.browser-shell {
+  max-width: 96rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 2rem;
+}
+
+.browser-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 0.5rem 0 1.25rem;
+  border-bottom: 1px solid #cbd9d3;
+}
+
+.browser-header h1 {
+  margin: 0.15rem 0 0.4rem;
+  font-size: clamp(1.6rem, 3vw, 2.3rem);
+  letter-spacing: -0.025em;
+}
+
+.back-link {
+  display: inline-block;
+  font-size: 0.875rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.eyebrow {
+  margin: 0.65rem 0 0;
+  color: #55736a;
+  font-size: 0.75rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.intro {
+  max-width: 55rem;
+  margin: 0;
+  color: #40534e;
+}
+
+.synthetic-badge {
+  flex: none;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid #c78c2f;
+  border-radius: 999px;
+  background: #fff6e4;
+  color: #6d490d;
+  font-size: 0.75rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+main {
+  padding-top: 1rem;
+}
+
+.browser-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(18rem, 0.8fr);
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid #cbd9d3;
+  border-radius: 0.75rem;
+  background: #fff;
+}
+
+.locus-form,
+.select-form {
+  min-width: 0;
+}
+
+label {
+  display: block;
+  margin-bottom: 0.3rem;
+  color: #29443c;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+input,
+select,
+button {
+  font: inherit;
+}
+
+input,
+select {
+  min-width: 0;
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #a9c1b9;
+  border-radius: 0.42rem;
+  background: #fff;
+  color: #172d2a;
+}
+
+input:focus-visible,
+select:focus-visible,
+button:focus-visible,
+.feature-result:focus-visible {
+  outline: 3px solid #6ab7a2;
+  outline-offset: 2px;
+}
+
+button {
+  padding: 0.55rem 0.85rem;
+  border: 1px solid #075c4e;
+  border-radius: 0.42rem;
+  background: #075c4e;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+button:hover {
+  background: #06483e;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.hint {
+  margin: 0.4rem 0 0;
+  color: #5d746d;
+  font-size: 0.8rem;
+}
+
+.hint code {
+  padding: 0.05rem 0.25rem;
+  border-radius: 0.2rem;
+  background: #e8f0ed;
+  font-size: 0.78rem;
+}
+
+.message {
+  margin: 0.45rem 0 0;
+  padding: 0.45rem 0.6rem;
+  border-left: 3px solid #b23b2e;
+  border-radius: 0.2rem;
+  background: #fff0ee;
+  color: #7d241b;
+  font-size: 0.85rem;
+}
+
+.browser-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 21rem;
+  gap: 1rem;
+  align-items: start;
+  margin-top: 1rem;
+}
+
+.viewer-panel {
+  min-width: 0;
+}
+
+.status {
+  margin: 0 0 0.6rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #cbd9d3;
+  border-radius: 0.45rem;
+  background: #fff;
+  color: #40534e;
+  font-size: 0.88rem;
+}
+
+.status[data-tone="ok"] {
+  border-color: #9ecdbd;
+  background: #f1faf6;
+  color: #175943;
+}
+
+.status[data-tone="error"] {
+  border-color: #e0a49b;
+  background: #fff0ee;
+  color: #7d241b;
+}
+
+.genome-view {
+  min-height: 25rem;
+  overflow: hidden;
+  border: 1px solid #cbd9d3;
+  border-radius: 0.75rem;
+  background: #fff;
+}
+
+.genome-view > * {
+  max-width: 100%;
+}
+
+.genome-view canvas {
+  max-width: 100%;
+}
+
+.sidebar {
+  padding: 1rem;
+  border: 1px solid #cbd9d3;
+  border-radius: 0.75rem;
+  background: #fff;
+}
+
+.sidebar h2 {
+  margin: 0 0 0.7rem;
+  font-size: 1.05rem;
+}
+
+.sidebar h3 {
+  margin: 0 0 0.45rem;
+  font-size: 0.9rem;
+}
+
+.sidebar form {
+  margin-bottom: 0.3rem;
+}
+
+.sidebar input[type="search"] {
+  appearance: none;
+}
+
+.feature-results {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.65rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feature-result {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid #cbd9d3;
+  border-radius: 0.42rem;
+  background: #f9fcfb;
+  color: #173f35;
+  text-align: left;
+  white-space: normal;
+}
+
+.feature-result:hover {
+  border-color: #79b8a5;
+  background: #eef8f4;
+}
+
+.feature-title {
+  display: block;
+  font-weight: 750;
+}
+
+.feature-meta {
+  display: block;
+  margin-top: 0.1rem;
+  color: #5d746d;
+  font-size: 0.78rem;
+}
+
+.feature-empty {
+  padding: 0.45rem 0.1rem;
+  color: #6a7f78;
+  font-size: 0.84rem;
+}
+
+.legend-card {
+  margin-top: 1.15rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid #dce7e2;
+}
+
+.legend-card ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: #40534e;
+  font-size: 0.84rem;
+}
+
+.legend-card li + li {
+  margin-top: 0.3rem;
+}
+
+.legend-card p {
+  margin: 0.7rem 0 0;
+  color: #5d746d;
+  font-size: 0.8rem;
+}
+
+.browser-footer {
+  margin-top: 1.5rem;
+  color: #5d746d;
+  font-size: 0.82rem;
+}
+
+.browser-footer p {
+  margin: 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 900px) {
+  .browser-toolbar,
+  .browser-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .browser-header {
+    flex-direction: column;
+  }
+
+  .synthetic-badge {
+    align-self: flex-start;
+  }
+}
+
+@media (max-width: 560px) {
+  .browser-shell {
+    padding-inline: 0.75rem;
+  }
+
+  .input-row {
+    flex-direction: column;
+  }
+
+  .genome-view {
+    min-height: 21rem;
+  }
+}

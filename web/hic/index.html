@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hi-C contact map · Multi-omics Atlas</title>
+    <script type="module" src="/src/hic.js"></script>
+  </head>
+  <body>
+    <main>
+      <a href="../">Back to the atlas</a>
+      <h1>Hi-C contact map</h1>
+      <p>The gonodendron contact map is pending. Try the public Straw test map or open a local <code>.hic</code> file without uploading it.</p>
+      <p>
+        <button id="demo" type="button">Load public test map</button>
+        <label>Open local .hic <input id="hic-file" type="file" accept=".hic"></label>
+      </p>
+      <p id="hic-status" role="status">Select a map to start.</p>
+      <div id="hic-viewer"></div>
+    </main>
+  </body>
+</html>

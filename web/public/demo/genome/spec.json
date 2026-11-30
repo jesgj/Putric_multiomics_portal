@@ -1,0 +1,312 @@
+{
+  "description": [
+    "Synthetic multi-track GenomeSpy browser for the local atlas prototype.",
+    "The assembly, gene models, ATAC peaks, and bedGraph values are synthetic.",
+    "Contig names and sizes are the small test-fixture coordinate system."
+  ],
+  "genomes": {
+    "synthetic": {
+      "url": "chrom.sizes"
+    }
+  },
+  "assembly": "synthetic",
+  "spacing": 10,
+  "resolve": {
+    "scale": {
+      "x": "shared"
+    },
+    "axis": {
+      "x": "shared"
+    }
+  },
+  "scales": {
+    "x": {
+      "type": "locus",
+      "name": "locus",
+      "domain": [
+        {
+          "chrom": "chr1",
+          "pos": 0
+        },
+        {
+          "chrom": "chr1",
+          "pos": 499
+        }
+      ],
+      "zoom": {
+        "extent": [
+          {
+            "chrom": "chr1"
+          },
+          {
+            "chrom": "chrM"
+          }
+        ]
+      },
+      "gapPositions": "chromosomes",
+      "gapWidth": 8
+    }
+  },
+  "config": {
+    "view": {
+      "stroke": "#d5e3de"
+    }
+  },
+  "vconcat": [
+    {
+      "name": "gene-models",
+      "title": {
+        "text": "Synthetic gene models"
+      },
+      "height": 74,
+      "layer": [
+        {
+          "data": {
+            "url": "data/genes.bed",
+            "format": {
+              "type": "bed"
+            }
+          },
+          "mark": {
+            "type": "rect",
+            "color": "#b9d7cd",
+            "stroke": "#8eb9aa",
+            "strokeWidth": 0.5
+          },
+          "encoding": {
+            "x": {
+              "chrom": "chrom",
+              "pos": "chromStart",
+              "type": "locus"
+            },
+            "x2": {
+              "chrom": "chrom",
+              "pos": "chromEnd"
+            },
+            "tooltip": [
+              {
+                "field": "name",
+                "title": "Gene"
+              },
+              {
+                "field": "chrom",
+                "title": "Contig"
+              },
+              {
+                "field": "chromStart",
+                "title": "Start (0-based)"
+              },
+              {
+                "field": "chromEnd",
+                "title": "End"
+              }
+            ]
+          }
+        },
+        {
+          "data": {
+            "url": "data/exons.bed",
+            "format": {
+              "type": "bed"
+            }
+          },
+          "mark": {
+            "type": "rect",
+            "color": "#1f6f5c"
+          },
+          "encoding": {
+            "x": {
+              "chrom": "chrom",
+              "pos": "chromStart",
+              "type": "locus"
+            },
+            "x2": {
+              "chrom": "chrom",
+              "pos": "chromEnd"
+            },
+            "tooltip": [
+              {
+                "field": "name",
+                "title": "Gene"
+              },
+              {
+                "field": "chromStart",
+                "title": "Exon start (0-based)"
+              },
+              {
+                "field": "chromEnd",
+                "title": "Exon end"
+              }
+            ]
+          }
+        },
+        {
+          "data": {
+            "url": "data/genes.bed",
+            "format": {
+              "type": "bed"
+            }
+          },
+          "transform": [
+            {
+              "type": "filter",
+              "expr": "abs(span(domain('x'))) < 2500"
+            }
+          ],
+          "mark": {
+            "type": "text",
+            "size": 10,
+            "color": "#173f35",
+            "yOffset": -10,
+            "tooltip": null
+          },
+          "encoding": {
+            "x": {
+              "chrom": "chrom",
+              "pos": "chromStart",
+              "type": "locus"
+            },
+            "text": {
+              "field": "name"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "atac-peaks",
+      "title": {
+        "text": "Synthetic ATAC peaks (narrowPeak)"
+      },
+      "height": 46,
+      "data": {
+        "url": "data/atac_peaks.narrowPeak",
+        "format": {
+          "type": "bed"
+        }
+      },
+      "mark": {
+        "type": "rect",
+        "minWidth": 1.5,
+        "stroke": "#2e5b4c",
+        "strokeWidth": 0.4
+      },
+      "encoding": {
+        "x": {
+          "chrom": "chrom",
+          "pos": "chromStart",
+          "type": "locus"
+        },
+        "x2": {
+          "chrom": "chrom",
+          "pos": "chromEnd"
+        },
+        "color": {
+          "field": "score",
+          "type": "quantitative",
+          "scale": {
+            "domain": [
+              0,
+              1000
+            ],
+            "range": [
+              "#d7ede4",
+              "#0b5f49"
+            ]
+          },
+          "legend": {
+            "title": "Peak score"
+          }
+        },
+        "tooltip": [
+          {
+            "field": "name",
+            "title": "Peak"
+          },
+          {
+            "field": "score",
+            "title": "Score"
+          },
+          {
+            "field": "field6",
+            "title": "Signal value"
+          }
+        ]
+      }
+    },
+    {
+      "name": "wgbs-signal",
+      "title": {
+        "text": "Synthetic WGBS signal (bedGraph)"
+      },
+      "height": 92,
+      "data": {
+        "url": "data/wgbs_signal.bedGraph",
+        "format": {
+          "type": "tsv",
+          "columns": [
+            "chrom",
+            "start",
+            "end",
+            "value"
+          ],
+          "parse": {
+            "chrom": "string",
+            "start": "number",
+            "end": "number",
+            "value": "number"
+          }
+        }
+      },
+      "mark": {
+        "type": "rect",
+        "color": "#3a7ca5",
+        "minWidth": 1.2
+      },
+      "encoding": {
+        "x": {
+          "chrom": "chrom",
+          "pos": "start",
+          "type": "locus"
+        },
+        "x2": {
+          "chrom": "chrom",
+          "pos": "end"
+        },
+        "y": {
+          "field": "value",
+          "type": "quantitative",
+          "scale": {
+            "domain": [
+              0,
+              100
+            ],
+            "nice": false
+          },
+          "axis": {
+            "title": "value (as supplied)"
+          }
+        },
+        "tooltip": [
+          {
+            "field": "chrom",
+            "title": "Contig"
+          },
+          {
+            "field": "start",
+            "title": "Start (0-based)"
+          },
+          {
+            "field": "end",
+            "title": "End"
+          },
+          {
+            "field": "value",
+            "title": "Value",
+            "format": ".2f"
+          }
+        ]
+      }
+    }
+  ]
+}

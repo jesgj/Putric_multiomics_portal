@@ -1,0 +1,176 @@
+{
+  "assembly": "synthetic",
+  "description": "Small synthetic search index derived from the bundled GenomeSpy prototype assets. Coordinates are zero-based, half-open intervals.",
+  "features": [
+    {
+      "id": "GENE_A",
+      "name": "GENE_A",
+      "type": "gene",
+      "chrom": "chr1",
+      "start": 60,
+      "end": 240,
+      "strand": "+",
+      "description": "Synthetic gene overlapping the first ATAC peak."
+    },
+    {
+      "id": "GENE_B",
+      "name": "GENE_B",
+      "type": "gene",
+      "chrom": "chr1",
+      "start": 280,
+      "end": 470,
+      "strand": "-",
+      "description": "Synthetic gene overlapping the second ATAC peak."
+    },
+    {
+      "id": "GENE_C",
+      "name": "GENE_C",
+      "type": "gene",
+      "chrom": "chr1",
+      "start": 560,
+      "end": 760,
+      "strand": "+",
+      "description": "Synthetic gene with three exons."
+    },
+    {
+      "id": "GENE_D",
+      "name": "GENE_D",
+      "type": "gene",
+      "chrom": "chr1",
+      "start": 820,
+      "end": 960,
+      "strand": "-",
+      "description": "Synthetic gene near the end of chr1."
+    },
+    {
+      "id": "GENE_E",
+      "name": "GENE_E",
+      "type": "gene",
+      "chrom": "chr2",
+      "start": 20,
+      "end": 200,
+      "strand": "+",
+      "description": "Synthetic gene on chr2."
+    },
+    {
+      "id": "GENE_F",
+      "name": "GENE_F",
+      "type": "gene",
+      "chrom": "chr2",
+      "start": 260,
+      "end": 470,
+      "strand": "-",
+      "description": "Synthetic gene on chr2."
+    },
+    {
+      "id": "MT_GENE",
+      "name": "MT_GENE",
+      "type": "gene",
+      "chrom": "chrM",
+      "start": 120,
+      "end": 620,
+      "strand": "+",
+      "description": "Synthetic mitochondrial-like gene model."
+    },
+    {
+      "id": "peak_1",
+      "name": "peak_1",
+      "type": "ATAC peak",
+      "chrom": "chr1",
+      "start": 100,
+      "end": 200,
+      "strand": "+",
+      "description": "Synthetic narrowPeak-style interval, score 500."
+    },
+    {
+      "id": "peak_2",
+      "name": "peak_2",
+      "type": "ATAC peak",
+      "chrom": "chr1",
+      "start": 250,
+      "end": 400,
+      "strand": "-",
+      "description": "Synthetic narrowPeak-style interval, score 1000."
+    },
+    {
+      "id": "peak_3",
+      "name": "peak_3",
+      "type": "ATAC peak",
+      "chrom": "chr1",
+      "start": 520,
+      "end": 600,
+      "strand": "+",
+      "description": "Synthetic narrowPeak-style interval, score 640."
+    },
+    {
+      "id": "peak_4",
+      "name": "peak_4",
+      "type": "ATAC peak",
+      "chrom": "chr1",
+      "start": 650,
+      "end": 720,
+      "strand": "-",
+      "description": "Synthetic narrowPeak-style interval, score 330."
+    },
+    {
+      "id": "peak_5",
+      "name": "peak_5",
+      "type": "ATAC peak",
+      "chrom": "chr1",
+      "start": 840,
+      "end": 920,
+      "strand": "+",
+      "description": "Synthetic narrowPeak-style interval, score 870."
+    },
+    {
+      "id": "peak_6",
+      "name": "peak_6",
+      "type": "ATAC peak",
+      "chrom": "chr2",
+      "start": 0,
+      "end": 50,
+      "strand": ".",
+      "description": "Synthetic narrowPeak-style interval at the start of chr2."
+    },
+    {
+      "id": "peak_7",
+      "name": "peak_7",
+      "type": "ATAC peak",
+      "chrom": "chr2",
+      "start": 120,
+      "end": 220,
+      "strand": "+",
+      "description": "Synthetic narrowPeak-style interval on chr2."
+    },
+    {
+      "id": "peak_8",
+      "name": "peak_8",
+      "type": "ATAC peak",
+      "chrom": "chr2",
+      "start": 340,
+      "end": 430,
+      "strand": "-",
+      "description": "Synthetic narrowPeak-style interval on chr2."
+    },
+    {
+      "id": "mt_peak_1",
+      "name": "mt_peak_1",
+      "type": "ATAC peak",
+      "chrom": "chrM",
+      "start": 100,
+      "end": 180,
+      "strand": "+",
+      "description": "Synthetic mitochondrial peak."
+    },
+    {
+      "id": "mt_peak_2",
+      "name": "mt_peak_2",
+      "type": "ATAC peak",
+      "chrom": "chrM",
+      "start": 500,
+      "end": 560,
+      "strand": "-",
+      "description": "Synthetic mitochondrial peak."
+    }
+  ]
+}
