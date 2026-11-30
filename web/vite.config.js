@@ -1,16 +1,91 @@
+import { copyFile, mkdir, stat } from "node:fs/promises";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv, normalizePath, searchForWorkspaceRoot } from "vite";
+import { atacConditions, studySamples, wgbsConditions, wgbsSamples } from "./src/study-genome.js";
 
 const entry = (path) => fileURLToPath(new URL(path, import.meta.url));
 
-export default defineConfig({
-  build: {
-    rolldownOptions: {
-      input: {
-        portal: entry("./index.html"),
-        hic: entry("./hic/index.html"),
-        genomeBrowser: entry("./genome-browser/index.html"),
+const genomeDir = entry("../.tools/genome-browser/");
+const atacDir = entry("../.tools/reviewer/downloads/E-MTAB-17264/");
+const wgbsFiles = [
+  ...wgbsSamples.map((sample) => `WGBS_${sample}_CpG.bw`),
+  ...wgbsConditions.map((condition) => `WGBS_${condition}_mean_CpG.bw`),
+];
+const genomeFiles = new Map([
+  ...["reference.fa", "reference.fa.fai", "chrom.sizes", "features.json", "genes.bb", "exons.bb"]
+    .map((name) => [name, genomeDir + name]),
+  ...studySamples.flatMap((sample) => [
+    [`ATAC_${sample}.bb`, `${genomeDir}ATAC_${sample}.bb`],
+    [`ATAC_${sample}.bw`, `${atacDir}ATAC_${sample}.bw`],
+  ]),
+  ...atacConditions.flatMap((condition) => [
+    `ATAC_${condition}_mean.bw`,
+    `ATAC_${condition}_shared.bb`,
+  ]).map((name) => [name, genomeDir + name]),
+  ...wgbsFiles.map((name) => [name, genomeDir + name]),
+]);
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, entry("."), "VITE_");
+  const fastaUrl = env.VITE_REFERENCE_FASTA_URL;
+  const wgbsUrl = env.VITE_WGBS_BASE_URL;
+  const studyFiles = [...genomeFiles].filter(([name]) =>
+    !(fastaUrl && name === "reference.fa") && !(wgbsUrl && wgbsFiles.includes(name))
+  );
+  return {
+    server: {
+      fs: {
+        allow: [searchForWorkspaceRoot(entry(".")), ...genomeFiles.values()],
       },
     },
-  },
+    plugins: [{
+      name: "bundle-study-genome",
+      apply: "build",
+      async buildStart() {
+        if (mode !== "study") return;
+        if (fastaUrl && !/^https:\/\//.test(fastaUrl)) {
+          throw new Error("VITE_REFERENCE_FASTA_URL must be an HTTPS URL.");
+        }
+        if (wgbsUrl && !/^https:\/\//.test(wgbsUrl)) {
+          throw new Error("VITE_WGBS_BASE_URL must be an HTTPS directory URL.");
+        }
+        for (const [name, path] of studyFiles) {
+          const file = await stat(path).catch(() => undefined);
+          if (!file?.isFile() || !file.size) throw new Error(`Missing study asset: ${name}`);
+        }
+      },
+      async writeBundle(options) {
+        if (mode !== "study") return;
+        const directory = resolve(options.dir, "genome");
+        await mkdir(directory, { recursive: true });
+        await Promise.all(studyFiles.map(([name, path]) => copyFile(path, resolve(directory, name))));
+      },
+    }, {
+      name: "local-study-assets",
+      configureServer(server) {
+        const { base } = server.config;
+        server.middlewares.use((request, _response, next) => {
+          const path = request.url?.split("?")[0];
+          const prefix = `${base}__local/genome/`;
+          if (path?.startsWith(prefix)) {
+            const file = genomeFiles.get(path.slice(prefix.length));
+            if (file) {
+              request.url = `${base}@fs/${encodeURI(normalizePath(file))}`;
+            }
+          }
+          next();
+        });
+      },
+    }],
+    build: {
+      rolldownOptions: {
+        input: {
+          portal: entry("./index.html"),
+          hic: entry("./hic/index.html"),
+          genomeBrowser: entry("./genome-browser/index.html"),
+        },
+      },
+    },
+  };
 });

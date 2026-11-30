@@ -1,0 +1,170 @@
+export const studySamples = ["DGZ_1", "DGZ_2", "DZ_1", "DZ_2", "GD_1", "GD_2", "GZ_1", "GZ_2"];
+export const atacConditions = ["DGZ", "DZ", "GD", "GZ"];
+export const wgbsConditions = [...atacConditions, "PN"];
+export const wgbsSamples = [...studySamples, "PN_1", "PN_2"];
+export const studyLocus = "scaffold_1:250000-500000";
+
+function trackLabel(sample) {
+  const [condition, replicate] = sample.split("_");
+  const label = condition === "DZ" ? "TE" : condition;
+  return { label, replicate };
+}
+
+function locusEncoding(start, end) {
+  return {
+    x: { chrom: "chrom", pos: start, type: "locus" },
+    x2: { chrom: "chrom", pos: end },
+  };
+}
+
+export function studyGenomeSpec(assetUrl, replicates) {
+  const atacTracks = replicates ? studySamples : atacConditions;
+  const wgbsTracks = replicates ? wgbsSamples : wgbsConditions;
+  const bedEncoding = locusEncoding("chromStart", "chromEnd");
+  const tooltips = [
+    { field: "name", title: "Name" },
+    { field: "chrom", title: "Contig" },
+    { field: "chromStart", title: "Start (0-based)" },
+    { field: "chromEnd", title: "End" },
+  ];
+  const annotation = (name, color, size) => ({
+    data: { lazy: { type: "bigbed", url: assetUrl(`${name}.bb`) } },
+    mark: { type: "rect", color, minWidth: 1 },
+    encoding: {
+      ...bedEncoding,
+      y: { value: 0.5 - size / 56 },
+      y2: { value: 0.5 + size / 56 },
+      tooltip: [...tooltips, { field: "strand" }],
+    },
+  });
+
+  return {
+    genomes: { dec23: { url: assetUrl("chrom.sizes") } },
+    assembly: "dec23",
+    spacing: 7,
+    padding: { right: 24 },
+    resolve: { scale: { x: "shared" }, axis: { x: "shared" } },
+    scales: {
+      x: {
+        type: "locus",
+        name: "locus",
+        domain: [
+          { chrom: "scaffold_1", pos: 249999 },
+          { chrom: "scaffold_1", pos: 499999 },
+        ],
+        zoom: true,
+      },
+    },
+    vconcat: [
+      {
+        name: "reference",
+        title: "Dec23 reference sequence (zoom in to see bases)",
+        height: 18,
+        data: { lazy: { type: "indexedFasta", url: assetUrl("reference.fa"), indexUrl: assetUrl("reference.fa.fai"), windowSize: 600 } },
+        transform: [
+          { type: "flattenSequence", as: ["offset", "base"] },
+          { type: "formula", expr: "datum.start + datum.offset + 0.5", as: "position" },
+        ],
+        mark: { type: "text", size: 11 },
+        encoding: {
+          x: { chrom: "chrom", pos: "position", type: "locus" },
+          text: { field: "base" },
+          color: {
+            field: "base",
+            type: "nominal",
+            scale: { domain: ["A", "C", "G", "T", "N"], range: ["#a5f4de", "#82c7ed", "#ffd68c", "#ffa6b7", "#b3c5d5"] },
+            legend: null,
+          },
+        },
+      },
+      {
+        name: "gene-models",
+        title: "Mikado / Augustus gene models and exons",
+        height: 28,
+        data: { lazy: { type: "bigbed", url: assetUrl("genes.bb") } },
+        layer: [
+          {
+            name: "gene-directions",
+            transform: [
+              { type: "filter", expr: "datum.strand === '+' || datum.strand === '-'" },
+              { type: "formula", expr: "datum.strand === '+' ? 'forward' : 'reverse'", as: "arrowDirection" },
+            ],
+            mark: {
+              type: "arrow",
+              color: "#a8deee",
+              size: 1.25,
+              headShape: "open",
+              headWidth: 6,
+              headSpacing: 18,
+              clip: true,
+            },
+            encoding: {
+              ...bedEncoding,
+              y: { value: 0.5 },
+              direction: { field: "arrowDirection", type: "nominal", scale: null },
+              tooltip: [...tooltips, { field: "strand", title: "Strand" }],
+            },
+          },
+          annotation("exons", "#d2e9f1", 14),
+        ],
+      },
+      ...atacTracks.flatMap((sample) => {
+        const { label, replicate } = trackLabel(sample);
+        const title = `ATAC ${label}`;
+        return [
+          {
+            name: `signal_${sample}`,
+            title: replicate ? `${title} / replicate ${replicate}` : title,
+            height: 42,
+            data: { lazy: { type: "bigwig", url: assetUrl(`ATAC_${sample}${replicates ? "" : "_mean"}.bw`) } },
+            mark: { type: "rect", color: "#82c7ed" },
+            encoding: {
+              ...locusEncoding("start", "end"),
+              y: { field: "score", type: "quantitative", axis: { title: "RPGC", tickCount: 2 } },
+              y2: { value: 0 },
+              tooltip: [{ field: "score", title: "ATAC signal (RPGC)", format: ".3g" }],
+            },
+          },
+          {
+            name: `peaks_${sample}`,
+            height: 12,
+            data: { lazy: { type: "bigbed", url: assetUrl(`ATAC_${sample}${replicates ? "" : "_shared"}.bb`) } },
+            mark: { type: "rect", color: "#a5f4de", minWidth: 1 },
+            encoding: {
+              ...bedEncoding,
+              tooltip: replicates ? [
+                ...tooltips,
+                { field: "originalScore", title: "Peak score" },
+                { field: "signalValue", title: "Signal value" },
+                { field: "pValue", title: "−log10 p-value" },
+                { field: "qValue", title: "−log10 q-value" },
+                { field: "peak", title: "Summit offset" },
+              ] : tooltips,
+            },
+          },
+        ];
+      }),
+      ...wgbsTracks.map((sample) => {
+        const { label, replicate } = trackLabel(sample);
+        return {
+          name: `wgbs_${sample}`,
+          title: `WGBS ${label}${replicate ? " / replicate " + replicate : ""}`,
+          height: 42,
+          data: { lazy: { type: "bigwig", url: assetUrl(`WGBS_${sample}${replicates ? "" : "_mean"}_CpG.bw`) } },
+          mark: { type: "rect", color: "#c5b4ff" },
+          encoding: {
+            ...locusEncoding("start", "end"),
+            y: {
+              field: "score",
+              type: "quantitative",
+              scale: { domain: [0, 1], nice: false },
+              axis: { title: "CpG methylation", values: [0, 0.5, 1] },
+            },
+            y2: { value: 0 },
+            tooltip: [{ field: "score", title: "CpG methylation (0–1)", format: ".3f" }],
+          },
+        };
+      }),
+    ],
+  };
+}

@@ -49,7 +49,7 @@
   },
   "config": {
     "view": {
-      "stroke": "#d5e3de"
+      "stroke": "#234157"
     }
   },
   "vconcat": [
@@ -69,8 +69,8 @@
           },
           "mark": {
             "type": "rect",
-            "color": "#b9d7cd",
-            "stroke": "#8eb9aa",
+            "color": "#7c9fb8",
+            "stroke": "#a8c9dd",
             "strokeWidth": 0.5
           },
           "encoding": {
@@ -112,7 +112,7 @@
           },
           "mark": {
             "type": "rect",
-            "color": "#1f6f5c"
+            "color": "#d2e9f1"
           },
           "encoding": {
             "x": {
@@ -156,7 +156,7 @@
           "mark": {
             "type": "text",
             "size": 10,
-            "color": "#173f35",
+            "color": "#d2e9f1",
             "yOffset": -10,
             "tooltip": null
           },
@@ -188,7 +188,7 @@
       "mark": {
         "type": "rect",
         "minWidth": 1.5,
-        "stroke": "#2e5b4c",
+        "stroke": "#7295ad",
         "strokeWidth": 0.4
       },
       "encoding": {
@@ -210,8 +210,8 @@
               1000
             ],
             "range": [
-              "#d7ede4",
-              "#0b5f49"
+              "#4d8c91",
+              "#a5f4de"
             ]
           },
           "legend": {
@@ -260,7 +260,7 @@
       },
       "mark": {
         "type": "rect",
-        "color": "#3a7ca5",
+        "color": "#82c7ed",
         "minWidth": 1.2
       },
       "encoding": {

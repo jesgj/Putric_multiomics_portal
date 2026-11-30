@@ -1,7 +1,5 @@
 /**
- * Small local feature search for the synthetic GenomeSpy prototype.
- * The index is a static JSON file; no network index or private records are
- * involved.
+ * Feature search over the browser’s JSON index, independent of the current locus.
  */
 
 const DEFAULT_LIMIT = 8;
@@ -160,7 +158,7 @@ export function createFeatureSearch({
     if (currentMatches.length === 0) {
       const empty = document.createElement("li");
       empty.className = "feature-empty";
-      empty.textContent = `No synthetic feature matches “${query}”.`;
+      empty.textContent = `No feature matches “${query}”.`;
       results.append(empty);
       return;
     }

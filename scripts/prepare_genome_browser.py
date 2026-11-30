@@ -1,0 +1,164 @@
+"""Prepare indexed Dec23 browser assets from the local study files."""
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.error import URLError
+from urllib.parse import urlencode, unquote, urlsplit
+from urllib.request import HTTPRedirectHandler, build_opener
+from zipfile import ZipFile
+
+SAMPLES = ("DGZ_1", "DGZ_2", "DZ_1", "DZ_2", "GD_1", "GD_2", "GZ_1", "GZ_2")
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / ".tools/genome-browser"
+ATAC = ROOT / ".tools/reviewer/downloads/E-MTAB-17264"
+
+
+class BioStudiesRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urlsplit(newurl)
+        if target.scheme != "https" or target.netloc not in {
+            "www.ebi.ac.uk", "ftp.ebi.ac.uk", "biostudies.ebi.ac.uk"
+        }:
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def download_peaks(directory):
+    key = os.environ.get("ARRAYEXPRESS_REVIEWER_KEY")
+    reviewer_links = ROOT / ".URLS_for_reviewers"
+    query = urlencode({"key": key}) if key else ""
+    if not query and reviewer_links.exists():
+        for line in reviewer_links.read_text().splitlines():
+            link = urlsplit(line.strip())
+            if (link.scheme, link.netloc, link.path) == (
+                "https", "www.ebi.ac.uk", "/biostudies/arrayexpress/studies/E-MTAB-17264"
+            ):
+                query = link.query
+                break
+
+    def download(sample):
+        filename = f"ATAC_{sample}.narrowPeak"
+        endpoint = f"https://www.ebi.ac.uk/biostudies/files/E-MTAB-17264/{filename}"
+        if query:
+            endpoint += f"?{query}"
+        for attempt in range(3):
+            try:
+                with build_opener(BioStudiesRedirect).open(endpoint, timeout=60) as response:
+                    if response.headers.get_content_type() == "text/html":
+                        raise ValueError(f"BioStudies returned HTML for {filename}")
+                    with (directory / filename).open("wb") as target:
+                        shutil.copyfileobj(response, target)
+                    size = response.headers.get("Content-Length")
+                    downloaded = (directory / filename).stat().st_size
+                    if not downloaded or (size is not None and downloaded != int(size)):
+                        raise ValueError(f"Incomplete BioStudies download for {filename}")
+                print(f"Downloaded {filename}", flush=True)
+                return
+            except (URLError, OSError, ValueError) as error:
+                if attempt == 2:
+                    status = getattr(error, "code", type(error).__name__)
+                    raise RuntimeError(f"Could not download {filename} from BioStudies ({status})") from None
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(download, SAMPLES))
+
+
+def bigbed(source, destination, chrom_sizes, bed_type, schema=None):
+    sorted_bed = source.parent / "sorted.bed"
+    with sorted_bed.open("wb") as handle:
+        subprocess.run(["sort", "-k1,1", "-k2,2n", source], stdout=handle,
+                       env={"LC_ALL": "C"}, check=True)
+    command = ["bedToBigBed", f"-type={bed_type}", "-tab"]
+    if schema:
+        command.append(f"-as={schema}")
+    subprocess.run([*command, sorted_bed, chrom_sizes, destination], check=True)
+
+
+def prepare(archive, output, fetch_peaks=False):
+    output.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=output) as temp, ZipFile(archive) as genome:
+        staging = Path(temp)
+        peak_dir = staging if fetch_peaks else ATAC
+        if fetch_peaks:
+            download_peaks(peak_dir)
+        for suffix, target in ((".fasta", "reference.fa"), (".fai", "reference.fa.fai")):
+            member, = [name for name in genome.namelist() if name.endswith(suffix)]
+            with genome.open(member) as source, (staging / target).open("wb") as dest:
+                shutil.copyfileobj(source, dest)
+
+        sizes = dict(line.split()[:2] for line in (staging / "reference.fa.fai").read_text().splitlines())
+        chrom_sizes = staging / "chrom.sizes"
+        chrom_sizes.write_text("".join(f"{chrom}\t{size}\n" for chrom, size in sizes.items()))
+
+        features = []
+        member, = [name for name in genome.namelist() if name.endswith(".gff3")]
+        with genome.open(member) as annotation, (staging / "genes.bed").open("w") as genes, (staging / "exons.bed").open("w") as exons:
+            for raw in annotation:
+                if raw.startswith(b"##FASTA"):
+                    break
+                if raw.startswith(b"#") or not raw.strip():
+                    continue
+                chrom, _, kind, start, end, _, strand, _, attributes = raw.decode().rstrip("\r\n").split("\t")
+                if kind not in {"gene", "exon"}:
+                    continue
+                start, end = int(start) - 1, int(end)
+                if not 0 <= start < end <= int(sizes[chrom]):
+                    raise ValueError(f"Invalid annotation interval {chrom}:{start}-{end}")
+                tags = dict(tag.split("=", 1) for tag in attributes.split(";") if "=" in tag)
+                identifier = unquote(tags["ID"])
+                name = unquote(tags.get("Name", tags.get("Parent", identifier)))
+                (genes if kind == "gene" else exons).write(f"{chrom}\t{start}\t{end}\t{identifier}\t0\t{strand}\n")
+                if kind == "gene":
+                    features.append(dict(id=identifier, name=name, type="gene", chrom=chrom, start=start, end=end, strand=strand))
+
+        for track in ("genes", "exons"):
+            bigbed(staging / f"{track}.bed", staging / f"{track}.bb", chrom_sizes, "bed6")
+
+        schema = staging / "narrowPeak.as"
+        schema.write_text("""table narrowPeak
+"Called ATAC-seq peaks"
+(
+string chrom; "Reference sequence"
+uint chromStart; "Start"
+uint chromEnd; "End"
+string name; "Peak name"
+uint score; "Peak score"
+char[1] strand; "Strand"
+float signalValue; "Signal value"
+float pValue; "Negative log10 p-value"
+float qValue; "Negative log10 q-value"
+int peak; "Summit offset"
+uint originalScore; "Original narrowPeak score"
+)
+""")
+        peak_bed = staging / "peaks.bed"
+        for sample in SAMPLES:
+            with (peak_dir / f"ATAC_{sample}.narrowPeak").open() as peaks, peak_bed.open("w") as bed:
+                for line_number, line in enumerate(peaks, 1):
+                    fields = line.rstrip("\r\n").split("\t")
+                    if len(fields) != 10:
+                        raise ValueError(f"{peaks.name}:{line_number}: expected 10 narrowPeak fields")
+                    # BED score is capped at 1000. Keep the original in its own field.
+                    score = fields[4]
+                    fields[4] = str(min(int(score), 1000))
+                    bed.write("\t".join([*fields, score]) + "\n")
+            bigbed(peak_bed, staging / f"ATAC_{sample}.bb", chrom_sizes, "bed6+5", schema)
+
+        (staging / "features.json").write_text(json.dumps({"features": features}, separators=(",", ":")))
+        for asset in staging.iterdir():
+            if asset.suffix in {".fa", ".fai", ".sizes", ".bb", ".json"}:
+                asset.replace(output / asset.name)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--archive", type=Path, default=ROOT / "genome.zip")
+    parser.add_argument("--download-peaks", action="store_true", help="Fetch the eight narrowPeak inputs from BioStudies.")
+    args = parser.parse_args()
+    prepare(args.archive, OUT, args.download_peaks)

@@ -1,262 +1,215 @@
-:root {
-  color-scheme: light;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #172d2a;
-  background: #f4f7f5;
-  line-height: 1.5;
+.genome-page {
+  color-scheme: dark;
+  --panel-border: #bdeeff42;
+  --muted-text: #bbd8e7;
 }
 
-* {
+.genome-page * {
   box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-}
-
-a {
-  color: #075c4e;
-}
-
-a:hover {
-  color: #083f37;
 }
 
 .browser-shell {
   max-width: 96rem;
   margin: 0 auto;
-  padding: 1.5rem 1.25rem 2rem;
-}
-
-.browser-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1.5rem;
-  padding: 0.5rem 0 1.25rem;
-  border-bottom: 1px solid #cbd9d3;
+  padding: clamp(1.25rem, 3vw, 2.75rem) clamp(1rem, 4vw, 3.5rem) 3rem;
 }
 
 .browser-header h1 {
-  margin: 0.15rem 0 0.4rem;
-  font-size: clamp(1.6rem, 3vw, 2.3rem);
-  letter-spacing: -0.025em;
+  margin: 1.15rem 0 0.35rem;
+  font-size: clamp(2.2rem, 5vw, 4rem);
+  font-weight: 500;
+  letter-spacing: -0.055em;
+  line-height: 1.08;
 }
 
-.back-link {
-  display: inline-block;
-  font-size: 0.875rem;
-  font-weight: 650;
-  text-decoration: none;
-}
-
-.eyebrow {
-  margin: 0.65rem 0 0;
-  color: #55736a;
-  font-size: 0.75rem;
-  font-weight: 750;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.intro {
-  max-width: 55rem;
+.browser-header .eyebrow {
   margin: 0;
-  color: #40534e;
+  color: #a8deee;
+  font-size: 1rem;
 }
 
-.synthetic-badge {
-  flex: none;
-  padding: 0.35rem 0.65rem;
-  border: 1px solid #c78c2f;
-  border-radius: 999px;
-  background: #fff6e4;
-  color: #6d490d;
-  font-size: 0.75rem;
-  font-weight: 750;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+.browser-header .intro {
+  max-width: 55rem;
+  margin: 0.45rem 0 0;
+  color: var(--muted-text);
 }
 
-main {
-  padding-top: 1rem;
+.track-mode:not([hidden]) {
+  display: flex;
+  gap: 0.55rem;
+  margin-top: 0.85rem;
+}
+
+.track-mode .viewer-link[aria-current="page"] {
+  border-color: #a5f4de;
+  color: #a5f4de;
+}
+
+.genome-page main {
+  max-width: none;
+  padding: 1.4rem 0 0;
+}
+
+.genome-page :is(.browser-toolbar, .sidebar) {
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 1.35rem;
+  background: linear-gradient(145deg, #759cb935, #0e24383e 60%, #375d7c3d);
+  box-shadow: inset 0 1px 2px #f0fcff55, 0 1rem 2.2rem #020e235e;
 }
 
 .browser-toolbar {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(18rem, 0.8fr);
-  gap: 1rem;
-  padding: 1rem;
-  border: 1px solid #cbd9d3;
-  border-radius: 0.75rem;
-  background: #fff;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 1rem 1.35rem;
 }
 
-.locus-form,
-.select-form {
-  min-width: 0;
-}
-
-label {
+.genome-page label {
   display: block;
-  margin-bottom: 0.3rem;
-  color: #29443c;
-  font-size: 0.82rem;
-  font-weight: 700;
+  margin-bottom: 0.35rem;
+  color: #d2e9f1;
+  font-size: 0.83rem;
+  font-weight: 650;
 }
 
 .input-row {
   display: flex;
-  align-items: stretch;
-  gap: 0.5rem;
+  gap: 0.55rem;
 }
 
-input,
-select,
-button {
+.genome-page :is(input, select, button) {
   font: inherit;
 }
 
-input,
-select {
+.genome-page :is(input, select) {
   min-width: 0;
   width: 100%;
-  padding: 0.55rem 0.65rem;
-  border: 1px solid #a9c1b9;
-  border-radius: 0.42rem;
-  background: #fff;
-  color: #172d2a;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #bdeaff55;
+  border-radius: 0.65rem;
+  background: #071b2c;
+  color: #edfaff;
 }
 
-input:focus-visible,
-select:focus-visible,
-button:focus-visible,
-.feature-result:focus-visible {
-  outline: 3px solid #6ab7a2;
-  outline-offset: 2px;
+.genome-page input::placeholder {
+  color: var(--muted-text);
+  opacity: 1;
 }
 
-button {
-  padding: 0.55rem 0.85rem;
-  border: 1px solid #075c4e;
-  border-radius: 0.42rem;
-  background: #075c4e;
-  color: #fff;
-  font-weight: 700;
-  cursor: pointer;
+.genome-page :is(a, input, select, button):focus-visible {
+  outline: 2px solid #b2fbf1;
+  outline-offset: 3px;
+}
+
+.genome-page .input-row button {
+  padding: 0.55rem 0.95rem;
+  border: 1px solid #bfeaff65;
+  border-radius: 100px;
+  background: linear-gradient(155deg, #caefff38, #86bfd012 72%);
+  box-shadow: inset 0 1px 1px #edfaff66;
+  color: #f4fcff;
+  font-weight: 650;
   white-space: nowrap;
+  cursor: pointer;
 }
 
-button:hover {
-  background: #06483e;
+.genome-page .input-row button:hover {
+  background: #c6efff36;
 }
 
-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.hint {
-  margin: 0.4rem 0 0;
-  color: #5d746d;
-  font-size: 0.8rem;
+.genome-page .hint,
+.legend-card p {
+  margin: 0.55rem 0 0;
+  color: var(--muted-text);
+  font-size: 0.83rem;
 }
 
 .hint code {
-  padding: 0.05rem 0.25rem;
-  border-radius: 0.2rem;
-  background: #e8f0ed;
-  font-size: 0.78rem;
+  color: #d5f4ff;
+  overflow-wrap: anywhere;
+}
+
+.message,
+.status[data-tone="error"] {
+  border-color: #ffb1b966;
+  background: #542838;
+  color: #ffe1e5;
+  overflow-wrap: anywhere;
 }
 
 .message {
-  margin: 0.45rem 0 0;
-  padding: 0.45rem 0.6rem;
-  border-left: 3px solid #b23b2e;
-  border-radius: 0.2rem;
-  background: #fff0ee;
-  color: #7d241b;
+  margin: 0.5rem 0 0;
+  padding: 0.45rem 0.65rem;
+  border-left: 3px solid #ffb1b9;
+  border-radius: 0.35rem;
   font-size: 0.85rem;
 }
 
 .browser-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 21rem;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 21%);
   gap: 1rem;
   align-items: start;
   margin-top: 1rem;
 }
 
-.viewer-panel {
+.genome-page .viewer-panel {
   min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
 .status {
-  margin: 0 0 0.6rem;
-  padding: 0.55rem 0.7rem;
-  border: 1px solid #cbd9d3;
-  border-radius: 0.45rem;
-  background: #fff;
-  color: #40534e;
-  font-size: 0.88rem;
+  display: flex;
+  gap: 0.55rem;
+  align-items: center;
+  margin: 0 0 0.65rem;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 0.75rem;
+  background: #d9f4ff12;
+  color: #d2e9f1;
+  font-size: 0.83rem;
 }
 
-.status[data-tone="ok"] {
-  border-color: #9ecdbd;
-  background: #f1faf6;
-  color: #175943;
-}
-
-.status[data-tone="error"] {
-  border-color: #e0a49b;
-  background: #fff0ee;
-  color: #7d241b;
+.status[data-tone="ok"]::before {
+  content: "";
+  flex: 0 0 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: #a5f4de;
+  box-shadow: 0 0 0.65rem #8bffe6;
 }
 
 .genome-view {
-  min-height: 25rem;
+  --genome-spy-foreground: #d2e9f1;
+  --genome-spy-stroke: #7295ad;
+  --genome-spy-grid: #234157;
+  --genome-spy-chromosome-tick: #82a6bf;
+  --genome-spy-background: #081b2c;
+  min-height: 21rem;
+  padding: 0.55rem 0.55rem 0;
   overflow: hidden;
-  border: 1px solid #cbd9d3;
-  border-radius: 0.75rem;
-  background: #fff;
+  border: 1px solid var(--panel-border);
+  border-radius: 1.35rem;
+  background: var(--genome-spy-background);
 }
 
-.genome-view > * {
-  max-width: 100%;
-}
-
+.genome-view > *,
 .genome-view canvas {
   max-width: 100%;
 }
 
-.sidebar {
-  padding: 1rem;
-  border: 1px solid #cbd9d3;
-  border-radius: 0.75rem;
-  background: #fff;
-}
-
 .sidebar h2 {
-  margin: 0 0 0.7rem;
-  font-size: 1.05rem;
-}
-
-.sidebar h3 {
-  margin: 0 0 0.45rem;
-  font-size: 0.9rem;
-}
-
-.sidebar form {
-  margin-bottom: 0.3rem;
-}
-
-.sidebar input[type="search"] {
-  appearance: none;
+  margin: 0 0 0.85rem;
+  font-size: 1.12rem;
+  letter-spacing: -0.025em;
 }
 
 .feature-results {
   display: grid;
-  gap: 0.35rem;
+  gap: 0.4rem;
   margin: 0.65rem 0 0;
   padding: 0;
   list-style: none;
@@ -265,69 +218,47 @@ button:disabled {
 .feature-result {
   display: block;
   width: 100%;
-  padding: 0.5rem 0.6rem;
-  border: 1px solid #cbd9d3;
-  border-radius: 0.42rem;
-  background: #f9fcfb;
-  color: #173f35;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 0.65rem;
+  background: #d9f4ff12;
+  color: #edfaff;
   text-align: left;
-  white-space: normal;
+  cursor: pointer;
+  overflow-wrap: anywhere;
 }
 
 .feature-result:hover {
-  border-color: #79b8a5;
-  background: #eef8f4;
+  background: #c6efff36;
+}
+
+.feature-title,
+.feature-meta {
+  display: block;
 }
 
 .feature-title {
-  display: block;
-  font-weight: 750;
+  font-weight: 650;
 }
 
-.feature-meta {
-  display: block;
-  margin-top: 0.1rem;
-  color: #5d746d;
-  font-size: 0.78rem;
-}
-
+.feature-meta,
 .feature-empty {
-  padding: 0.45rem 0.1rem;
-  color: #6a7f78;
-  font-size: 0.84rem;
-}
-
-.legend-card {
-  margin-top: 1.15rem;
-  padding-top: 0.9rem;
-  border-top: 1px solid #dce7e2;
-}
-
-.legend-card ul {
-  margin: 0;
-  padding-left: 1.1rem;
-  color: #40534e;
-  font-size: 0.84rem;
-}
-
-.legend-card li + li {
-  margin-top: 0.3rem;
-}
-
-.legend-card p {
-  margin: 0.7rem 0 0;
-  color: #5d746d;
+  color: var(--muted-text);
   font-size: 0.8rem;
 }
 
-.browser-footer {
-  margin-top: 1.5rem;
-  color: #5d746d;
-  font-size: 0.82rem;
+.genome-page .legend-card {
+  margin-top: 1rem;
+  padding: 0.85rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--panel-border);
+  border-radius: 0;
+  background: none;
 }
 
-.browser-footer p {
+.legend-card h3 {
   margin: 0;
+  font-size: 0.88rem;
 }
 
 .sr-only {
@@ -342,31 +273,9 @@ button:disabled {
   border: 0;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 52rem) {
   .browser-toolbar,
   .browser-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .browser-header {
-    flex-direction: column;
-  }
-
-  .synthetic-badge {
-    align-self: flex-start;
-  }
-}
-
-@media (max-width: 560px) {
-  .browser-shell {
-    padding-inline: 0.75rem;
-  }
-
-  .input-row {
-    flex-direction: column;
-  }
-
-  .genome-view {
-    min-height: 21rem;
+    grid-template-columns: minmax(0, 1fr);
   }
 }

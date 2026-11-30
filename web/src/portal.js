@@ -13,7 +13,9 @@ async function loadAtlasConfig() {
     ? `Release: ${config.release}`
     : "Study release in preparation.";
 
-  if (config.assemblyId) {
+  if (import.meta.env.DEV || import.meta.env.MODE === "study") {
+    document.querySelector("#genome-status").textContent = "Dec23 assembly with ATAC-seq and WGBS tracks.";
+  } else if (config.assemblyId) {
     document.querySelector("#genome-status").textContent =
       `Genome browser in preparation. Reference assembly: ${config.assemblyId}.`;
   }

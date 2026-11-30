@@ -9,7 +9,33 @@ npm run dev
 
 Run `npm run build` to build into `dist/`. For GitHub Pages under a repository subpath, use `npm run build -- --base=/REPOSITORY/`.
 
-Open `/genome-browser/` to try GenomeSpy with synthetic genes, ATAC peaks, and WGBS signal. Try `chr2:100-300` in the locus box or `GENE_C` in feature search. The demo uses assets under `public/demo/genome/`.
+Open `/genome-browser/` on the development server to browse the local *Physalia utriculus* Dec23 assembly and E-MTAB-17264 ATAC-seq data.
+
+1. Place `genome.zip` at the repository root and the eight `ATAC_*.narrowPeak` and eight matching `ATAC_*.bw` files in `.tools/reviewer/downloads/E-MTAB-17264/`.
+2. From the repository root, run `pixi run python scripts/prepare_genome_browser.py`. This extracts the indexed FASTA, makes BigBed tracks from the annotation and peaks, and writes the gene search index under `.tools/genome-browser/`.
+3. Place the ten `WGBS_*_CpG.bedGraph` files from E-MTAB-17267 in `.tools/reviewer/downloads/E-MTAB-17267/`. From the repository root, run `pixi run python scripts/prepare_wgbs.py` to generate their indexed BigWigs.
+4. Run `pixi run python scripts/prepare_condition_tracks.py` to build the condition summaries from the local study data.
+5. Try `scaffold_1:250000-500000` for ATAC and WGBS, search for `SPG7`, or enter `scaffold_1:28127-28150` to see individual reference bases. Switch between **By condition** and **Replicates** using the controls above the viewer.
+
+The default ATAC view shows the arithmetic mean of the two RPGC coverage tracks, treating absent coverage as zero where the other replicate has signal. The mint bars show the intersection of the peak intervals covered by both replicates. The WGBS condition view averages the two exact fractions calculated from MethylDackel read counts, using only CpG intervals measured in both. The replicate view uses the original CpG percentage divided by 100. Both WGBS views use the same 0–1 vertical scale, retain measured zeros, and omit the lambda control contig. At broader zoom levels GenomeSpy displays BigWig summaries.
+
+The Vite development server serves local assets with byte ranges. The regular `npm run build` uses the synthetic demo. Add `?demo` to a study or development URL to switch to the demo.
+
+## Build with study data
+
+Run `npm run build:study` from `web/`. The build reads `genome.zip` and the existing BigWigs from the paths above. It downloads the eight narrowPeak files directly from BioStudies, sorts them, and indexes them as BigBed against the Dec23 contig sizes. The build also converts the local WGBS bedGraphs to BigWig and calculates the condition summaries from the ATAC and WGBS replicates. GenomeSpy loads the generated files from `dist/genome/`. The downloads used for conversion are temporary. Both `.tools/` and `web/dist/` are ignored by Git.
+
+If the study requires reviewer access, set the build environment secret `ARRAYEXPRESS_REVIEWER_KEY` or use the existing local `.URLS_for_reviewers` file. The build uses the credential only for the BioStudies download.
+
+For GitHub Pages, host the extracted Dec23 `reference.fa` and the generated WGBS BigWigs externally, then run:
+
+```sh
+VITE_REFERENCE_FASTA_URL=https://data.example.org/reference.fa \
+VITE_WGBS_BASE_URL=https://data.example.org/wgbs/ \
+npm run build:study -- --base=/REPOSITORY/
+```
+
+The external hosts must support HTTP byte ranges and allow the Pages origin through CORS. `VITE_WGBS_BASE_URL` points to a directory containing the ten replicate `WGBS_*_CpG.bw` files and the five `WGBS_*_mean_CpG.bw` summary files and skips their build-time conversion. This keeps the FASTA and WGBS outside the Pages artifact. Deploy `web/dist/` as the build artifact. It includes the FASTA index, annotations, ATAC BigWigs, and generated peak BigBeds.
 
 Open `/hic/` and select **Load public test map** to try Juicebox.js with the [Straw test fixture](https://github.com/aidenlab/straw/blob/82fba9cf7f323a432bad4ac9a33d1ee65de00a47/R/inst/extdata/test.hic). You can also open a local `.hic` file directly in the browser. The public fixture is demo data; the gonodendron map is pending.
 

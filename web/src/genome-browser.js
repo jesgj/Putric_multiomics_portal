@@ -1,5 +1,7 @@
 import { embed } from "@genome-spy/core";
+import "./portal.css";
 import "./genome-browser.css";
+import { studyGenomeSpec, studyLocus } from "./study-genome.js";
 import {
   contigForDomain,
   formatDomain,
@@ -68,14 +70,49 @@ function fillChromosomeSelect(chromSizes) {
 }
 
 async function main() {
-  const specUrl = assetUrl("demo/genome/spec.json");
-  const chromSizesUrl = assetUrl("demo/genome/chrom.sizes");
-  const featureIndexUrl = assetUrl("demo/genome/search/features.json");
+  const query = new URLSearchParams(location.search);
+  const study = (import.meta.env.DEV || import.meta.env.MODE === "study") && !query.has("demo");
+  const replicates = query.has("replicates");
+  const directory = study ? (import.meta.env.DEV ? "__local/genome" : "genome") : "demo/genome";
+  const trackUrl = (file) => {
+    if (study && !import.meta.env.DEV && file === "reference.fa" && import.meta.env.VITE_REFERENCE_FASTA_URL) {
+      return import.meta.env.VITE_REFERENCE_FASTA_URL;
+    }
+    const wgbsUrl = import.meta.env.VITE_WGBS_BASE_URL;
+    if (study && !import.meta.env.DEV && wgbsUrl && file.startsWith("WGBS_")) {
+      return new URL(file, wgbsUrl.replace(/\/?$/, "/")).href;
+    }
+    return assetUrl(`${directory}/${file}`);
+  };
+  const spec = study ? studyGenomeSpec(trackUrl, replicates) : trackUrl("spec.json");
+  const example = study ? "mikado.scaffold_1G17 or SPG7" : "GENE_A or peak_1";
+  const label = study ? "Physalia utriculus · Dec23" : "Synthetic demo";
+  document.title = `${label} · Genome browser`;
+  must("#assembly-label").textContent = label;
+  must("#study-description").textContent = study
+    ? "Dec23 reference and gene models, ATAC-seq (E-MTAB-17264), and WGBS (E-MTAB-17267)."
+    : "Synthetic gene models, ATAC peaks, and WGBS signal.";
+  must("#track-key").textContent = study
+    ? replicates
+      ? "Blue shows ATAC signal (RPGC), mint shows called peaks, and lavender shows CpG methylation (0–1)."
+      : "Blue shows mean ATAC signal (RPGC), mint shows peak regions shared by both replicates, and lavender shows mean methylation at CpGs measured in both (0–1)."
+    : "The demo shows synthetic gene models, called peaks, and DNA methylation signal.";
+  must("#gene-start-key").hidden = !study;
+  elements.locusInput.placeholder = study ? studyLocus : "chr1:1-500";
+  elements.featureInput.placeholder = study ? "SPG7" : "GENE_A";
+  if (study) must('label[for="feature-query"]').textContent = "Gene ID or name";
 
-  setStatus("Loading synthetic tracks…");
+  const conditionLink = must("#condition-tracks");
+  const replicateLink = must("#replicate-tracks");
+  if (study) {
+    must("#track-mode").hidden = false;
+    (replicates ? replicateLink : conditionLink).setAttribute("aria-current", "page");
+  }
+
+  setStatus("Loading genome tracks…");
 
   const [api, chromSizes, features] = await Promise.all([
-    embed(elements.container, specUrl, {
+    embed(elements.container, spec, {
       wheelBehavior: "cooperative",
       onError(error) {
         console.error(error);
@@ -84,8 +121,8 @@ async function main() {
         return true;
       },
     }),
-    loadChromSizes(chromSizesUrl),
-    loadFeatureIndex(featureIndexUrl),
+    loadChromSizes(trackUrl("chrom.sizes")),
+    loadFeatureIndex(trackUrl(study ? "features.json" : "search/features.json")),
   ]);
 
   const scale = api.getScaleResolutionByName("locus");
@@ -105,9 +142,13 @@ async function main() {
     const contig = contigForDomain(domain);
     elements.chromosomeSelect.value = contig;
 
+    const locus = contig === "*" ? "*" : formatDomain(domain, chromSizes);
     if (document.activeElement !== elements.locusInput) {
-      elements.locusInput.value =
-        contig === "*" ? "*" : formatDomain(domain, chromSizes);
+      elements.locusInput.value = locus;
+    }
+    if (study) {
+      conditionLink.search = new URLSearchParams({ locus }).toString();
+      replicateLink.search = new URLSearchParams({ replicates: "", locus }).toString();
     }
   }
 
@@ -167,7 +208,7 @@ async function main() {
     input: elements.featureInput,
     results: elements.featureResults,
     hint: elements.featureHint,
-    defaultHint: "Try GENE_A, GENE_B, or peak_1.",
+    defaultHint: `Try ${example}.`,
     onSelect: async (feature) => {
       try {
         await navigate(locusForFeature(feature, chromSizes));
@@ -177,16 +218,35 @@ async function main() {
     },
   });
 
+  if (study && query.has("locus")) {
+    try {
+      await zoomToLocus(scale, parseLocus(query.get("locus"), chromSizes), chromSizes, { duration: 0 });
+    } catch (error) {
+      showNavigationMessage(error?.message ?? String(error));
+    }
+  }
+
   scale.addEventListener("domain", scheduleSync);
   syncFromScale();
 
-  setStatus(
-    `Ready. ${chromSizes.order.length} contigs, ${features.length} searchable synthetic features.`,
-    "ok",
-  );
+  const readyMessage = `${chromSizes.order.length.toLocaleString()} contigs, ${features.length.toLocaleString()} searchable features.`;
+  function updateTrackStatus() {
+    const sources = api.dataLoading.getSnapshot();
+    const failure = sources.find((source) => source.status === "error");
+    if (failure) {
+      setStatus(`Track loading failed in ${failure.viewPath}. ${failure.message ?? ""}`, "error");
+    } else if (sources.some((source) => source.status === "loading")) {
+      setStatus("Loading visible tracks…");
+    } else {
+      setStatus(`Ready. ${readyMessage}`, "ok");
+    }
+  }
+
+  api.dataLoading.subscribe(updateTrackStatus);
+  updateTrackStatus();
 
   // Exposed for local verification and lightweight integration checks.
-  window.__syntheticGenomeBrowser = {
+  window.__genomeBrowser = {
     api,
     scale,
     chromSizes,
@@ -209,6 +269,6 @@ async function main() {
 
 void main().catch((error) => {
   console.error(error);
-  setStatus("The synthetic genome browser could not start.", "error");
+  setStatus("The genome browser could not start.", "error");
   showNavigationMessage(error?.message ?? String(error));
 });
