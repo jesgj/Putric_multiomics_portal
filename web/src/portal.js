@@ -1,6 +1,13 @@
 import "./portal.css";
 
 const releaseStatus = document.querySelector("#release-status");
+const motionToggle = document.querySelector(".motion-toggle");
+
+motionToggle.addEventListener("click", () => {
+  const paused = document.body.classList.toggle("motion-paused");
+  motionToggle.textContent = paused ? "Resume motion" : "Pause motion";
+});
+motionToggle.hidden = false;
 
 async function loadAtlasConfig() {
   const response = await fetch(`${import.meta.env.BASE_URL}config/atlas.json`);

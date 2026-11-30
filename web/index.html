@@ -9,6 +9,16 @@
     <script type="module" src="/src/portal.js"></script>
   </head>
   <body class="atlas-home">
+    <div class="underwater" aria-hidden="true">
+      <span style="--x: 8%; --size: 0.6rem; --duration: 19s; --delay: -6s"></span>
+      <span style="--x: 18%; --size: 1.15rem; --duration: 26s; --delay: -15s"></span>
+      <span style="--x: 34%; --size: 0.45rem; --duration: 22s; --delay: -5s"></span>
+      <span style="--x: 57%; --size: 0.8rem; --duration: 24s; --delay: -17s"></span>
+      <span style="--x: 72%; --size: 0.5rem; --duration: 17s; --delay: -6s"></span>
+      <span style="--x: 85%; --size: 1.3rem; --duration: 28s; --delay: -12s"></span>
+      <span style="--x: 93%; --size: 0.68rem; --duration: 21s; --delay: -16s"></span>
+      <span style="--x: 97%; --size: 0.38rem; --duration: 15s; --delay: -4s"></span>
+    </div>
     <main>
       <div class="species-art" aria-hidden="true">
         <img class="species-engraving" src="%BASE_URL%images/physalia-engraving.webp" width="500" height="922" alt="">
@@ -41,6 +51,7 @@
         </section>
       </div>
       <p class="art-credit">Illustration adapted from <a href="https://commons.wikimedia.org/wiki/File:FMIB_50115_Physalia_utriculus_(Eschscholtz).jpeg">Charles Bevalet, 1868</a> · Freshwater and Marine Image Bank, University of Washington</p>
+      <button class="motion-toggle" type="button" hidden>Pause motion</button>
     </main>
   </body>
 </html>
