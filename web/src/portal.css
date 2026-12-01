@@ -6,12 +6,12 @@
 }
 
 @media (any-pointer: fine) {
-  :root {
+  :root:not(:has(.genome-page)) {
     --physalia-cursor: url("/images/physalia-cursor.png") 2 7;
     cursor: var(--physalia-cursor), auto;
   }
 
-  a[href] {
+  :root:not(:has(.genome-page)) a[href] {
     cursor: var(--physalia-cursor), pointer;
   }
 }

@@ -60,10 +60,20 @@
             <p id="genome-status" class="status" role="status">
               Loading genome tracks…
             </p>
+            <p id="genome-zoom-help" class="hint genome-zoom-help">
+              Zoom with <kbd>Ctrl</kbd> + scroll over the tracks. Drag sideways to move along the genome.
+            </p>
+            <div class="atac-scale" id="atac-scale" hidden>
+              <span id="atac-range"></span>
+              <button type="button" class="viewer-link" id="atac-scale-toggle">Fix scale</button>
+              <a class="viewer-link" id="atac-scale-mode">Per-track scale</a>
+              <span id="atac-scale-warning" role="status" hidden></span>
+            </div>
             <div
               id="genome-view"
               class="genome-view"
               aria-label="GenomeSpy genome browser"
+              aria-describedby="genome-zoom-help"
             ></div>
           </section>
 

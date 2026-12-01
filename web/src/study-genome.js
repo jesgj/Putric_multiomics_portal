@@ -17,7 +17,7 @@ function locusEncoding(start, end) {
   };
 }
 
-export function studyGenomeSpec(assetUrl, replicates) {
+export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false) {
   const atacTracks = replicates ? studySamples : atacConditions;
   const wgbsTracks = replicates ? wgbsSamples : wgbsConditions;
   const bedEncoding = locusEncoding("chromStart", "chromEnd");
@@ -108,43 +108,76 @@ export function studyGenomeSpec(assetUrl, replicates) {
           annotation("exons", "#d2e9f1", 14),
         ],
       },
-      ...atacTracks.flatMap((sample) => {
-        const { label, replicate } = trackLabel(sample);
-        const title = `ATAC ${label}`;
-        return [
-          {
-            name: `signal_${sample}`,
-            title: replicate ? `${title} / replicate ${replicate}` : title,
-            height: 42,
-            data: { lazy: { type: "bigwig", url: assetUrl(`ATAC_${sample}${replicates ? "" : "_mean"}.bw`) } },
-            mark: { type: "rect", color: "#82c7ed" },
-            encoding: {
-              ...locusEncoding("start", "end"),
-              y: { field: "score", type: "quantitative", axis: { title: "RPGC", tickCount: 2 } },
-              y2: { value: 0 },
-              tooltip: [{ field: "score", title: "ATAC signal (RPGC)", format: ".3g" }],
-            },
+      {
+        name: "atac",
+        spacing: 7,
+        resolve: {
+          scale: perTrackAtac ? { x: "shared" } : { x: "shared", y: "shared", fillOpacity: "shared" },
+          axis: { x: "shared", y: "independent" },
+        },
+        ...(!perTrackAtac && {
+          params: [{ name: "atacMaximum", value: 1 }],
+          scales: {
+            y: { name: "atacRpgc", domain: { expr: "[0, atacMaximum]" }, nice: true, clamp: true },
+            // Measure the visible signal even when the displayed y-axis is fixed.
+            fillOpacity: { name: "atacVisibleRpgc", domain: { source: "viewport" }, range: [0, 0], nice: false },
           },
-          {
-            name: `peaks_${sample}`,
-            height: 12,
-            data: { lazy: { type: "bigbed", url: assetUrl(`ATAC_${sample}${replicates ? "" : "_shared"}.bb`) } },
-            mark: { type: "rect", color: "#a5f4de", minWidth: 1 },
-            encoding: {
-              ...bedEncoding,
-              tooltip: replicates ? [
-                ...tooltips,
-                { field: "originalScore", title: "Peak score" },
-                { field: "signalValue", title: "Signal value" },
-                { field: "pValue", title: "−log10 p-value" },
-                { field: "qValue", title: "−log10 q-value" },
-                { field: "peak", title: "Summit offset" },
-              ] : tooltips,
+        }),
+        vconcat: atacTracks.flatMap((sample, index) => {
+          const { label, replicate } = trackLabel(sample);
+          const title = `ATAC ${label}`;
+          return [
+            {
+              name: `signal_${sample}`,
+              title: replicate ? `${title} / replicate ${replicate}` : title,
+              height: 42,
+              data: { lazy: { type: "bigwig", url: assetUrl(`ATAC_${sample}${replicates ? "" : "_mean"}.bw`) } },
+              layer: [
+                {
+                  mark: { type: "rect", color: "#82c7ed" },
+                  encoding: {
+                    ...locusEncoding("start", "end"),
+                    y: {
+                      field: "score",
+                      type: "quantitative",
+                      axis: { title: index === Math.floor(atacTracks.length / 2) ? "RPGC" : null, tickCount: 2 },
+                    },
+                    y2: { value: 0 },
+                    tooltip: [{ field: "score", title: "ATAC signal (RPGC)", format: ".3g" }],
+                  },
+                },
+                ...(!perTrackAtac ? [{
+                  mark: { type: "rect", tooltip: null },
+                  encoding: {
+                    ...locusEncoding("start", "end"),
+                    y: { value: 0 },
+                    y2: { value: 0 },
+                    fillOpacity: { field: "score", type: "quantitative", legend: null },
+                  },
+                }] : []),
+              ],
             },
-          },
-        ];
-      }),
-      ...wgbsTracks.map((sample) => {
+            {
+              name: `peaks_${sample}`,
+              height: 12,
+              data: { lazy: { type: "bigbed", url: assetUrl(`ATAC_${sample}${replicates ? "" : "_shared"}.bb`) } },
+              mark: { type: "rect", color: "#a5f4de", minWidth: 1 },
+              encoding: {
+                ...bedEncoding,
+                tooltip: replicates ? [
+                  ...tooltips,
+                  { field: "originalScore", title: "Peak score" },
+                  { field: "signalValue", title: "Signal value" },
+                  { field: "pValue", title: "−log10 p-value" },
+                  { field: "qValue", title: "−log10 q-value" },
+                  { field: "peak", title: "Summit offset" },
+                ] : tooltips,
+              },
+            },
+          ];
+        }),
+      },
+      ...wgbsTracks.map((sample, index) => {
         const { label, replicate } = trackLabel(sample);
         return {
           name: `wgbs_${sample}`,
@@ -158,7 +191,10 @@ export function studyGenomeSpec(assetUrl, replicates) {
               field: "score",
               type: "quantitative",
               scale: { domain: [0, 1], nice: false },
-              axis: { title: "CpG methylation", values: [0, 0.5, 1] },
+              axis: {
+                title: index === Math.floor(wgbsTracks.length / 2) ? "CpG methylation" : null,
+                values: [0, 0.5, 1],
+              },
             },
             y2: { value: 0 },
             tooltip: [{ field: "score", title: "CpG methylation (0–1)", format: ".3f" }],

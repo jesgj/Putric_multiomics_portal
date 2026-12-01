@@ -129,6 +129,28 @@
   overflow-wrap: anywhere;
 }
 
+.genome-page .genome-zoom-help {
+  margin: 0 0 0.6rem;
+}
+
+.atac-scale:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  margin-bottom: 0.65rem;
+  font-size: 0.83rem;
+}
+
+.atac-scale button {
+  width: auto;
+  cursor: pointer;
+}
+
+#atac-scale-warning {
+  color: #ffd68c;
+}
+
 .message,
 .status[data-tone="error"] {
   border-color: #ffb1b966;

@@ -69,10 +69,48 @@ function fillChromosomeSelect(chromSizes) {
   }
 }
 
+function bindAtacScale(api) {
+  const visible = api.getScaleResolutionByName("atacVisibleRpgc");
+  const displayed = api.getScaleResolutionByName("atacRpgc");
+  const maximum = api.getParam("atacMaximum");
+  const range = must("#atac-range");
+  const toggle = must("#atac-scale-toggle");
+  const warning = must("#atac-scale-warning");
+  const format = new Intl.NumberFormat("en", { maximumSignificantDigits: 4 });
+  let fixed = false;
+
+  function updateLabel() {
+    const upper = displayed.getDomain()[1];
+    range.textContent = `ATAC · 0–${format.format(upper)} RPGC · ${fixed ? "Fixed" : "Auto"}`;
+    const clipped = fixed && visible.getDomain()[1] > upper;
+    warning.textContent = clipped ? "Signal above the fixed limit is clipped." : "";
+    warning.hidden = !clipped;
+  }
+
+  function updateMaximum() {
+    const upper = visible.getDomain()[1];
+    const next = Number.isFinite(upper) && upper > 0 ? upper : 1;
+    if (!fixed && maximum.getValue() !== next) {
+      maximum.setValue(next);
+    }
+    updateLabel();
+  }
+
+  visible.addEventListener("domain", updateMaximum);
+  displayed.addEventListener("domain", updateLabel);
+  toggle.addEventListener("click", () => {
+    fixed = !fixed;
+    toggle.textContent = fixed ? "Use auto scale" : "Fix scale";
+    updateMaximum();
+  });
+  updateMaximum();
+}
+
 async function main() {
   const query = new URLSearchParams(location.search);
   const study = (import.meta.env.DEV || import.meta.env.MODE === "study") && !query.has("demo");
   const replicates = query.has("replicates");
+  const perTrackAtac = query.get("atacScale") === "per-track";
   const directory = study ? (import.meta.env.DEV ? "__local/genome" : "genome") : "demo/genome";
   const trackUrl = (file) => {
     if (study && !import.meta.env.DEV && file === "reference.fa" && import.meta.env.VITE_REFERENCE_FASTA_URL) {
@@ -84,7 +122,7 @@ async function main() {
     }
     return assetUrl(`${directory}/${file}`);
   };
-  const spec = study ? studyGenomeSpec(trackUrl, replicates) : trackUrl("spec.json");
+  const spec = study ? studyGenomeSpec(trackUrl, replicates, perTrackAtac) : trackUrl("spec.json");
   const example = study ? "mikado.scaffold_1G17 or SPG7" : "GENE_A or peak_1";
   const label = study ? "Physalia utriculus · Dec23" : "Synthetic demo";
   document.title = `${label} · Genome browser`;
@@ -92,10 +130,11 @@ async function main() {
   must("#study-description").textContent = study
     ? "Dec23 reference and gene models, ATAC-seq (E-MTAB-17264), and WGBS (E-MTAB-17267)."
     : "Synthetic gene models, ATAC peaks, and WGBS signal.";
+  const atacScaleDescription = perTrackAtac ? "an independent RPGC scale for each track" : "a shared RPGC scale";
   must("#track-key").textContent = study
     ? replicates
-      ? "Blue shows ATAC signal (RPGC), mint shows called peaks, and lavender shows CpG methylation (0–1)."
-      : "Blue shows mean ATAC signal (RPGC), mint shows peak regions shared by both replicates, and lavender shows mean methylation at CpGs measured in both (0–1)."
+      ? `Blue shows ATAC signal on ${atacScaleDescription}, mint shows called peaks, and lavender shows CpG methylation (0–1).`
+      : `Blue shows mean ATAC signal on ${atacScaleDescription}, mint shows peak regions shared by both replicates, and lavender shows mean methylation at CpGs measured in both (0–1).`
     : "The demo shows synthetic gene models, called peaks, and DNA methylation signal.";
   must("#gene-start-key").hidden = !study;
   elements.locusInput.placeholder = study ? studyLocus : "chr1:1-500";
@@ -104,6 +143,7 @@ async function main() {
 
   const conditionLink = must("#condition-tracks");
   const replicateLink = must("#replicate-tracks");
+  const atacScaleLink = must("#atac-scale-mode");
   if (study) {
     must("#track-mode").hidden = false;
     (replicates ? replicateLink : conditionLink).setAttribute("aria-current", "page");
@@ -129,6 +169,16 @@ async function main() {
   if (!scale) {
     throw new Error('The specification is missing the named "locus" scale.');
   }
+  if (study) {
+    if (perTrackAtac) {
+      must("#atac-range").textContent = "ATAC · Per-track RPGC scale (GenomeSpy default)";
+      must("#atac-scale-toggle").hidden = true;
+      atacScaleLink.textContent = "Use shared scale";
+    } else {
+      bindAtacScale(api);
+    }
+    must("#atac-scale").hidden = false;
+  }
 
   fillChromosomeSelect(chromSizes);
 
@@ -147,8 +197,17 @@ async function main() {
       elements.locusInput.value = locus;
     }
     if (study) {
-      conditionLink.search = new URLSearchParams({ locus }).toString();
-      replicateLink.search = new URLSearchParams({ replicates: "", locus }).toString();
+      const tracks = new URLSearchParams({ locus });
+      if (perTrackAtac) tracks.set("atacScale", "per-track");
+      conditionLink.search = tracks.toString();
+      tracks.set("replicates", "");
+      replicateLink.search = tracks.toString();
+
+      const scaleMode = new URLSearchParams(query);
+      scaleMode.set("locus", locus);
+      if (perTrackAtac) scaleMode.delete("atacScale");
+      else scaleMode.set("atacScale", "per-track");
+      atacScaleLink.href = `?${scaleMode}`;
     }
   }
 
