@@ -52,7 +52,7 @@ ShinyCell2::makeShinyFiles(
     shiny.prefix = "gonodendron", shiny.dir = output
 )
 ShinyCell2::makeShinyCodes(
-    shiny.title = "Physalia utriculus · Gonodendron single-nucleus atlas",
+    shiny.title = "Physalia utriculus · Gonodendron single-nucleus RNA-seq",
     shiny.prefix = "gonodendron", shiny.headers = "Gonodendron",
     shiny.dir = output
 )
@@ -72,3 +72,4 @@ source("theme/apply.R")
 apply_atlas_theme(output)
 apply_expression_palette(output)
 apply_comparison_notice(output)
+apply_violin_axis_labels(output)

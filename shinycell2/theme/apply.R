@@ -82,3 +82,19 @@ apply_comparison_notice <- function(output) {
     writeLines(ui_lines[-(controls:controls_end)], ui)
     writeLines(server_lines, server)
 }
+
+apply_violin_axis_labels <- function(output) {
+    plot_code <- file.path(output, "shinyFunc.R")
+    lines <- readLines(plot_code, warn = FALSE)
+    axis <- which(trimws(lines) == "ggOut = ggOut + xlab(inp1) + ylab(inp2) +")
+    stopifnot(length(axis) == 1L, grepl("sctheme(", lines[axis + 1L], fixed = TRUE))
+    lines[axis + 1L] <- paste(c(
+        "    scale_x_discrete(labels = function(labels) {",
+        '      vapply(labels, function(label) paste(strwrap(label, width = 23), collapse = "\\n"), character(1))',
+        "    }) +",
+        "    sctheme(base_size = inpfsz, Xang = 76, XjusH = 1) +",
+        "    theme(axis.text.x = element_text(size = inpfsz * 0.7),",
+        "          plot.margin = margin(8, 12, 12, 24)) +"
+    ), collapse = "\n")
+    writeLines(lines, plot_code)
+}

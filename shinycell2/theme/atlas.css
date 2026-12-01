@@ -259,3 +259,101 @@ body table.dataTable td {
   padding-right: 8px;
   overflow-wrap: anywhere;
 }
+
+.navbar-default .navbar-brand:empty {
+  display: none;
+}
+
+.tab-content .shiny-input-container,
+.tab-content .shiny-plot-output,
+.tab-content .shiny-plot-output img {
+  max-width: 100%;
+}
+
+.tab-content .row > [class*="col-sm-"] {
+  min-width: 0;
+}
+
+.tab-content .row:has(> div > .shiny-download-link) > div {
+  padding-bottom: 8px;
+}
+
+@container (max-width: 899px) {
+  .tab-content .row:has(> .col-sm-6 [id="gonodendrona2ass1"]) > .col-sm-6,
+  .tab-content .row:has(> .col-sm-6 > .datatables) > .col-sm-6 {
+    float: none;
+    width: 100%;
+    border-right: 0 !important;
+  }
+}
+
+/* Keep wide plot labels legible while containing scroll inside the plot area. */
+.tab-content :is([id="gonodendronb1oup.ui"], [id="gonodendrona1oup3.ui"],
+                 [id="gonodendrona2oup3.ui"], [id="gonodendrona2oup4.ui"]) {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.tab-content [id="gonodendronb1oup.ui"] > .shiny-plot-output {
+  min-width: 850px;
+}
+
+.tab-content :is([id="gonodendrona1oup3.ui"], [id="gonodendrona2oup3.ui"],
+                 [id="gonodendrona2oup4.ui"]) > .shiny-plot-output {
+  min-width: 440px;
+}
+
+@container (max-width: 699px) {
+  .tab-content .row > [class*="col-sm-"] {
+    float: none;
+    width: 100%;
+    border-right: 0 !important;
+  }
+
+  .tab-content .row:has(> div > .shiny-download-link) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tab-content .row:has(> div > .shiny-download-link)::before,
+  .tab-content .row:has(> div > .shiny-download-link)::after {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  body > .container-fluid {
+    padding: 16px 12px 24px;
+  }
+
+  body .navbar-default .navbar-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  body .navbar-default .navbar-nav > li > a {
+    display: grid;
+    align-items: center;
+    min-height: 44px;
+    padding: 6px 10px;
+    line-height: 1.25;
+  }
+
+  body .tab-content {
+    margin-inline: -8px;
+  }
+
+  .tab-content :is(.btn, .dt-button, .form-control, .selectize-input) {
+    min-height: 42px;
+  }
+
+  .tab-content :is(input.form-control, .selectize-input, .selectize-input > input) {
+    font-size: 16px;
+  }
+}
+
+.navbar-default .navbar-nav::before,
+.navbar-default .navbar-nav::after,
+.navbar-default .navbar-nav > li:has(> a[disabled]:empty) {
+  display: none;
+}
