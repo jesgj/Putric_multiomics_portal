@@ -1,0 +1,15 @@
+figure_id,source_label,figure_label,color
+0,Cycling germline / Gametogenic,Progenitors / i-cells,#8DC3DE
+1,Cnidocyte / Nematocyte,Cnidocyte,#46A28C
+2,Vitellogenic oocyte / Gonadal support,Gonadal support / Vitellogenic,#1F6F43
+3,Ion-transporting epithelium,Ion-transporting epithelium,#948E43
+4,Proliferative germline,Germline progenitors,#CCC37F
+5,Myoepithelial,Myoepithelial,#BC6572
+6,Cnidocyte-like secretory / Venom,Digestive / Secretory,#71284B
+7,Neurosecretory / Sensory neuron,Neurons,#93487D
+8,Muscle / Contractile,Muscle / Contractile,#352A6C
+9,Gastrodermal absorptive / Ion-transport,Gastrodermal absorptive,#648BB0
+10,Gastrodermal secretory gland,Gastrodermal secretory,#49221A
+11,Gonadal support / Nurse-like,Gonadal support / Nurse-like,#DBDDDB
+12,Specialized secretory gland,Venom-associated I,#D29B2A
+13,Digestive / Secretory,Venom-associated II,#F0E75B

@@ -1,0 +1,84 @@
+apply_atlas_theme <- function(output) {
+    ui <- file.path(output, "ui.R")
+    lines <- readLines(ui, warn = FALSE)
+    title <- grep("^  titlePanel\\(", lines)
+    if (length(title) != 1L) {
+        stop("Expected one titlePanel in the generated ShinyCell2 UI.")
+    }
+
+    www <- file.path(output, "www")
+    dir.create(www, showWarnings = FALSE)
+    stopifnot(
+        file.copy("theme/atlas.css", www, overwrite = TRUE),
+        file.copy("theme/header.R", file.path(output, "atlas-header.R"), overwrite = TRUE)
+    )
+    lines[title] <- paste0(
+        '  tags$head(tags$link(rel = "stylesheet", href = "atlas.css")),\n',
+        '  source("atlas-header.R", local = TRUE)$value,'
+    )
+    # Give the taller categorical legends enough room in downloaded plots.
+    legend_height <- grep('numericInput\\("gonodendrona[12]oup[34]\\.h", "Legend height:', lines) + 1L
+    stopifnot(length(legend_height) == 3L, all(grepl("value = 2", lines[legend_height], fixed = TRUE)))
+    lines[legend_height] <- sub("value = 2", "value = 5", lines[legend_height], fixed = TRUE)
+    writeLines(lines, ui)
+}
+
+apply_expression_palette <- function(output) {
+    ui <- file.path(output, "ui.R")
+    server <- file.path(output, "server.R")
+    ui_lines <- readLines(ui, warn = FALSE)
+    server_lines <- readLines(server, warn = FALSE)
+    control <- grep('radioButtons\\("gonodendrona2col2",', ui_lines)
+    palette <- grep("^names\\(cList\\) =", server_lines)
+    stopifnot(
+        length(control) == 1L,
+        grepl("choices = c(", ui_lines[control + 1L], fixed = TRUE),
+        grepl('selected = "White-Red"', ui_lines[control + 2L], fixed = TRUE),
+        length(palette) == 1L
+    )
+    ui_lines[control + 1L] <- sub(
+        "choices = c(", 'choices = c("Figure palette", ',
+        ui_lines[control + 1L], fixed = TRUE
+    )
+    ui_lines[control + 2L] <- sub(
+        '"White-Red"', '"Figure palette"', ui_lines[control + 2L], fixed = TRUE
+    )
+    server_lines <- append(server_lines, c(
+        'cList[["Figure palette"]] <- c(',
+        '  "#FBFAE4", "#F8F1B4", "#C8E3AB", "#89C2AC", "#50AAB6",',
+        '  "#2F7CB0", "#274C92", "#252D71", "#141222"',
+        ')'
+    ), after = palette)
+    writeLines(ui_lines, ui)
+    writeLines(server_lines, server)
+}
+
+apply_comparison_notice <- function(output) {
+    ui <- file.path(output, "ui.R")
+    server <- file.path(output, "server.R")
+    ui_lines <- readLines(ui, warn = FALSE)
+    server_lines <- readLines(server, warn = FALSE)
+    controls <- grep('fluidRow(column(3, downloadButton("gonodendrona2oup5.dl"', ui_lines, fixed = TRUE)
+    render <- grep("^output\\$gonodendrona2oup5\\.ui <- renderUI", server_lines)
+    stopifnot(length(controls) == 1L, length(render) == 1L)
+    controls_end <- grep('numericInput("gonodendrona2oup5.w"', ui_lines, fixed = TRUE) + 1L
+    stopifnot(length(controls_end) == 1L, controls_end > controls)
+    server_lines[render] <- paste(c(
+        'output$gonodendrona2oup5.ui <- renderUI({',
+        '  req(input$gonodendrona2inp1, input$gonodendrona2inp2,',
+        '      input$gonodendrona2ass1, input$gonodendrona2ass2)',
+        '  groups <- gonodendronconf[!is.na(fCL)]$UI',
+        '  left_group <- input$gonodendrona2ass1 == "Cell Information" && input$gonodendrona2inp1 %in% groups',
+        '  right_group <- input$gonodendrona2ass2 == "Cell Information" && input$gonodendrona2inp2 %in% groups',
+        '  if (xor(left_group, right_group)) {',
+        '    return(tags$p("To compare expression across cell types, use Violinplot / Boxplot. The table shows how many nuclei express the selected gene."))',
+        '  }',
+        '  tagList(plotOutput("gonodendrona2oup5", height = pList[input$gonodendrona2psz]),',
+        ui_lines[controls:controls_end],
+        '  )',
+        '})'
+    ), collapse = "\n")
+    ui_lines[controls - 1L] <- sub(", *$", "", ui_lines[controls - 1L])
+    writeLines(ui_lines[-(controls:controls_end)], ui)
+    writeLines(server_lines, server)
+}
