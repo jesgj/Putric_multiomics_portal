@@ -37,6 +37,8 @@ npm run build:study -- --base=/REPOSITORY/
 
 The external hosts must support HTTP byte ranges and allow the Pages origin through CORS. `VITE_WGBS_BASE_URL` points to a directory containing the ten replicate `WGBS_*_CpG.bw` files and the five `WGBS_*_mean_CpG.bw` summary files and skips their build-time conversion. This keeps the FASTA and WGBS outside the Pages artifact. Deploy `web/dist/` as the build artifact. It includes the FASTA index, annotations, ATAC BigWigs, and generated peak BigBeds.
 
-Open `/hic/` and select **Load public test map** to try Juicebox.js with the [Straw test fixture](https://github.com/aidenlab/straw/blob/82fba9cf7f323a432bad4ac9a33d1ee65de00a47/R/inst/extdata/test.hic). You can also open a local `.hic` file directly in the browser. The public fixture is demo data; the gonodendron map is pending.
+Select **Open Hi-C viewer** on the portal to navigate to `/hic/` and load the study matrix. In development Vite serves byte ranges from the local study copy.
+
+For GitHub Pages, set `hicMapUrl` in `public/config/atlas.json` to the approved HTTPS URL for the matrix. The host must respond to byte-range requests with HTTP 206 and allow requests from the Pages origin via CORS. Leave the matrix outside the Pages build. The site requests it only on the Hi-C viewer page.
 
 `public/config/atlas.json` holds the release metadata, archive accessions, and independent Shiny application URL. Null fields are pending study or hosting inputs. The configured relative asset paths are reserved for the generated GenomeSpy specification, genome-wide search manifest, and public track manifest. Resolve them against the site base. Keep the search index independent of the records loaded into GenomeSpy's viewport.

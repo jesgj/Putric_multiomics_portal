@@ -1,43 +1,38 @@
-import juicebox from "juicebox.js";
-import "juicebox.js/dist/css/juicebox.css";
-import "font-awesome/css/font-awesome.min.css";
 import "./portal.css";
+import "./hic.css";
 
-const demoUrl = "https://raw.githubusercontent.com/aidenlab/straw/82fba9cf7f323a432bad4ac9a33d1ee65de00a47/R/inst/extdata/test.hic";
-const demoButton = document.querySelector("#demo");
-const fileInput = document.querySelector("#hic-file");
 const status = document.querySelector("#hic-status");
 const container = document.querySelector("#hic-viewer");
-let browser;
-
-async function loadMap(name, getFile) {
-  demoButton.disabled = true;
-  fileInput.disabled = true;
-  status.textContent = `Loading ${name}…`;
+const siteBase = new URL(import.meta.env.BASE_URL, document.baseURI);
+async function loadStudyMap() {
+  status.textContent = "Loading Hi-C map…";
   try {
-    const file = await getFile();
-    browser ??= await juicebox.createBrowser(container, {});
-    await browser.loadHicFileOrThrow({ url: file, name });
-    status.textContent = `Showing ${name}.`;
+    const source = await getStudyMap();
+    if (!source) {
+      status.textContent = "The gonodendron map is not available on this site yet.";
+      return;
+    }
+    const [{ default: juicebox }] = await Promise.all([
+      import("juicebox.js"),
+      import("juicebox.js/dist/css/juicebox.css"),
+      import("font-awesome/css/font-awesome.min.css"),
+    ]);
+    const browser = await juicebox.createBrowser(container, {});
+    const { url, name } = source;
+    await browser.loadHicFileOrThrow({ url, name });
+    status.textContent = "";
   } catch (error) {
     console.error(error);
-    status.textContent = `Could not load ${name}.`;
-  } finally {
-    demoButton.disabled = false;
-    fileInput.disabled = false;
-    fileInput.value = "";
+    status.textContent = "Could not load the Hi-C map.";
   }
 }
 
-demoButton.addEventListener("click", () => {
-  loadMap("the public Straw test map (demo data)", async () => {
-    const response = await fetch(demoUrl);
-    if (!response.ok) throw new Error(`Demo download returned HTTP ${response.status}`);
-    return new File([await response.blob()], "straw-test.hic");
-  });
-});
+async function getStudyMap() {
+  const response = await fetch(new URL("config/atlas.json", siteBase));
+  if (!response.ok) throw new Error(`Atlas configuration returned HTTP ${response.status}`);
+  const { hicMapUrl } = await response.json();
+  const source = hicMapUrl || (import.meta.env.DEV && "__local/HiC_GD.hic");
+  return source && { url: new URL(source, siteBase).href, name: "Gonodendron contact map" };
+}
 
-fileInput.addEventListener("change", () => {
-  const file = fileInput.files[0];
-  if (file) loadMap(file.name, () => file);
-});
+void loadStudyMap();

@@ -1,0 +1,114 @@
+.hic-page .hic-heading {
+  margin: 1.65rem 0 1.4rem;
+}
+
+.hic-heading h1 {
+  margin: 0;
+  font-size: clamp(2.2rem, 5vw, 4rem);
+  font-weight: 500;
+  letter-spacing: -0.055em;
+  line-height: 1.08;
+}
+
+.hic-heading p {
+  margin: 0.6rem 0 0;
+  color: #a8deee;
+}
+
+.hic-page .hic-panel {
+  padding: clamp(0.7rem, 2.5vw, 1.45rem);
+  border-color: #bdeeff42;
+  border-radius: 1.45rem;
+  background: linear-gradient(145deg, #759cb935, #0e24383e 60%, #375d7c3d);
+  box-shadow: inset 0 1px 2px #f0fcff55, 0 1rem 2.2rem #020e235e;
+}
+
+#hic-status {
+  margin: 0 0 0.75rem;
+  color: #c9e6f4;
+  font-size: 0.875rem;
+}
+
+#hic-status:empty {
+  margin: 0;
+}
+
+#hic-status:has(+ #hic-viewer:empty) {
+  margin-bottom: 0;
+}
+
+#hic-viewer {
+  overflow: auto;
+  container-type: inline-size;
+}
+
+#hic-viewer .hic-root {
+  --hic-viewport-width: min(calc(100cqw - 62px), 800px);
+  --hic-viewport-height: var(--hic-viewport-width);
+  margin: 0 auto;
+  border: 1px solid #90c6dd;
+  border-radius: 0.95rem;
+  color: #17364b;
+}
+
+#hic-viewer :is(.hic-navbar-container, .hic-menu) {
+  color: #17364b;
+  background: #e6f4fa;
+  font-family: inherit;
+}
+
+#hic-viewer .hic-navbar-container {
+  border-radius: 0.9rem 0.9rem 0 0;
+  background: linear-gradient(150deg, #cceaf7, #edf8fc);
+}
+
+#hic-viewer :is(.hic-navbar-container, .hic-menu) :is(input, select) {
+  box-sizing: border-box;
+  border: 1px solid #92b8cb;
+  border-radius: 0.45rem;
+  background: #f9fdff;
+  color: #17364b;
+  font-family: inherit;
+}
+
+#hic-viewer :is(input, select):focus-visible {
+  outline: 2px solid #236f92;
+  outline-offset: 1px;
+}
+
+#hic-viewer .hic-annotation-presentation-button-container {
+  display: none;
+}
+
+@container (max-width: 520px) {
+  #hic-viewer .hic-root {
+    --nav-bar-height: calc(2 * var(--nav-bar-label-height) + 3 * var(--nav-bar-widget-container-height) + 4 * var(--nav-bar-widget-container-margin));
+  }
+
+  #hic-viewer .hic-navbar-container div[id$="lower-hic-nav-bar-widget-container"] {
+    height: calc(2 * var(--nav-bar-widget-container-height));
+    flex-wrap: wrap;
+    gap: 0 0.4rem;
+  }
+
+  #hic-viewer .hic-colorscale-widget-container {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 0.3rem;
+  }
+
+  #hic-viewer .hic-normalization-selector-container {
+    width: auto;
+  }
+
+  #hic-viewer .hic-chromosome-goto-container {
+    width: auto;
+    min-width: 0;
+    flex: 1;
+    margin-right: 0.5rem;
+  }
+
+  #hic-viewer .hic-resolution-selector-container {
+    width: auto;
+  }
+}

@@ -5,6 +5,7 @@ import { defineConfig, loadEnv, normalizePath, searchForWorkspaceRoot } from "vi
 import { atacConditions, studySamples, wgbsConditions, wgbsSamples } from "./src/study-genome.js";
 
 const entry = (path) => fileURLToPath(new URL(path, import.meta.url));
+const hicFile = entry("../.tools/reviewer/downloads/E-MTAB-17439/HiC_GD.hic");
 
 const genomeDir = entry("../.tools/genome-browser/");
 const atacDir = entry("../.tools/reviewer/downloads/E-MTAB-17264/");
@@ -36,7 +37,7 @@ export default defineConfig(({ mode }) => {
   return {
     server: {
       fs: {
-        allow: [searchForWorkspaceRoot(entry(".")), ...genomeFiles.values()],
+        allow: [searchForWorkspaceRoot(entry(".")), hicFile, ...genomeFiles.values()],
       },
     },
     plugins: [{
@@ -67,6 +68,9 @@ export default defineConfig(({ mode }) => {
         const { base } = server.config;
         server.middlewares.use((request, _response, next) => {
           const path = request.url?.split("?")[0];
+          if (path === `${base}__local/HiC_GD.hic`) {
+            request.url = `${base}@fs/${encodeURI(normalizePath(hicFile))}`;
+          }
           const prefix = `${base}__local/genome/`;
           if (path?.startsWith(prefix)) {
             const file = genomeFiles.get(path.slice(prefix.length));

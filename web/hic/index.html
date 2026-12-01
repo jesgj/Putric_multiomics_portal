@@ -6,17 +6,17 @@
     <title>Hi-C contact map · Multi-omics Atlas</title>
     <script type="module" src="/src/hic.js"></script>
   </head>
-  <body>
+  <body class="atlas-home hic-page">
     <main>
-      <a href="../">Back to the atlas</a>
-      <h1>Hi-C contact map</h1>
-      <p>The gonodendron contact map is pending. Try the public Straw test map or open a local <code>.hic</code> file without uploading it.</p>
-      <p>
-        <button id="demo" type="button">Load public test map</button>
-        <label>Open local .hic <input id="hic-file" type="file" accept=".hic"></label>
-      </p>
-      <p id="hic-status" role="status">Select a map to start.</p>
-      <div id="hic-viewer"></div>
+      <a class="viewer-link" href="../"><span aria-hidden="true">←</span> Back to the atlas</a>
+      <header class="hic-heading">
+        <h1 id="hic-title">Hi-C contact map</h1>
+        <p>Gonodendron · <i>Physalia utriculus</i></p>
+      </header>
+      <section class="hic-panel" aria-labelledby="hic-title">
+        <p id="hic-status" role="status"></p>
+        <div id="hic-viewer"></div>
+      </section>
     </main>
   </body>
 </html>
