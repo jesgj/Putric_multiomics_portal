@@ -1,3 +1,42 @@
+initialize_umap_controls <- function(output) {
+    ui <- file.path(output, "ui.R")
+    server <- file.path(output, "server.R")
+    ui_lines <- readLines(ui, warn = FALSE)
+    server_lines <- readLines(server, warn = FALSE)
+    feature <- grep('selectInput("gonodendrona1inp1",', ui_lines, fixed = TRUE)
+    observer <- grep('^observeEvent.*input\\$gonodendrona1ass1', server_lines)
+    stopifnot(length(feature) == 1L, length(observer) == 1L,
+              grepl("choices = NULL", ui_lines[feature], fixed = TRUE),
+              trimws(server_lines[observer + 5L]) == "})")
+
+    # Send the default metadata choices with the page so the first plot can
+    # start before a server-side selectize update reaches the browser.
+    ui_lines[feature] <- sub(
+        "choices = NULL",
+        "choices = gonodendronconf$UI, selected = gonodendrondef$meta1",
+        ui_lines[feature], fixed = TRUE
+    )
+    server_lines[observer + 5L] <- "}, ignoreInit = TRUE)"
+    writeLines(ui_lines, ui)
+    writeLines(server_lines, server)
+}
+
+reuse_umap_legend <- function(output) {
+    server <- file.path(output, "server.R")
+    lines <- readLines(server, warn = FALSE)
+    render <- which(startsWith(lines, "output$gonodendrona1oup3 <- renderPlot("))
+    height <- which(grepl("grobHeight(g_legend(gonodendrona1oup1()))", lines, fixed = TRUE))
+    stopifnot(length(render) == 1L, length(height) == 1L,
+              grepl("g_legend(gonodendrona1oup1())", lines[render], fixed = TRUE))
+    lines[c(render, height)] <- sub(
+        "g_legend(gonodendrona1oup1())", "gonodendron_umap_legend()",
+        lines[c(render, height)], fixed = TRUE
+    )
+    lines <- append(lines, "gonodendron_umap_legend <- reactive(g_legend(gonodendrona1oup1()))",
+                    after = render - 1L)
+    writeLines(lines, server)
+}
+
 apply_atlas_theme <- function(output) {
     ui <- file.path(output, "ui.R")
     lines <- readLines(ui, warn = FALSE)
@@ -97,4 +136,27 @@ apply_violin_axis_labels <- function(output) {
         "          plot.margin = margin(8, 12, 12, 24)) +"
     ), collapse = "\n")
     writeLines(lines, plot_code)
+}
+
+
+defer_secondary_plot_packages <- function(output) {
+    packages <- c(
+        H5File = "hdf5r",
+        dendro_data = "ggdendro",
+        stat_compare_means = "ggpubr",
+        grid.arrange = "gridExtra",
+        arrangeGrob = "gridExtra"
+    )
+    for (name in c("server.R", "shinyFunc.R")) {
+        path <- file.path(output, name)
+        lines <- readLines(path, warn = FALSE)
+        imports <- paste0("library(", unique(packages), ")")
+        lines <- lines[!trimws(lines) %in% imports]
+        for (symbol in names(packages)) {
+            pattern <- paste0("(?<![[:alnum:]_.:])", gsub(".", "[.]", symbol, fixed = TRUE),
+                              "(?=\\(|\\$)")
+            lines <- gsub(pattern, paste0(packages[[symbol]], "::", symbol), lines, perl = TRUE)
+        }
+        writeLines(lines, path)
+    }
 }

@@ -69,7 +69,10 @@ lines <- append(lines, c(
 writeLines(lines, server)
 
 source("theme/apply.R")
+initialize_umap_controls(output)
+reuse_umap_legend(output)
 apply_atlas_theme(output)
 apply_expression_palette(output)
 apply_comparison_notice(output)
 apply_violin_axis_labels(output)
+defer_secondary_plot_packages(output)
