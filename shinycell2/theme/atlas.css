@@ -274,6 +274,15 @@ body table.dataTable td {
   min-width: 0;
 }
 
+.tab-content .row:has(> div > :is([id="gonodendrona1oup1.dl"], [id="gonodendrona1oup3.dl"])) {
+  margin-top: 16px;
+}
+
+.tab-content .shiny-download-link {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .tab-content .row:has(> div > .shiny-download-link) > div {
   padding-bottom: 8px;
 }
