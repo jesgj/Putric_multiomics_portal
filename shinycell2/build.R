@@ -3,7 +3,7 @@ args <- commandArgs(trailingOnly = TRUE)
 if (length(args) > 2L) {
     stop("Usage: Rscript build.R [input.rds] [output-directory]")
 }
-input <- if (length(args) >= 1L) args[[1L]] else "../sn_rnaseq/putric_gd_seurat_obj.rds"
+input <- if (length(args) >= 1L) args[[1L]] else "../sn_rnaseq/putric_gd_seurat_obj_figure.rds"
 output <- if (length(args) == 2L) args[[2L]] else "runtime-assets"
 if (file.exists(output)) {
     stop("Choose a new output directory: ", output)
@@ -26,22 +26,17 @@ stopifnot(
     "umap" %in% SeuratObject::Reductions(obj)
 )
 
-cell_types <- read.csv("cell-types.csv")
-source_types <- as.character(obj$clust_annot)
-stopifnot(
-    !anyNA(source_types),
-    !anyDuplicated(cell_types$source_label),
-    !anyDuplicated(cell_types$figure_id),
-    setequal(unique(source_types), cell_types$source_label)
-)
-cell_types <- cell_types[order(cell_types$figure_id), ]
-figure_labels <- sprintf("%s (%d)", cell_types$figure_label, cell_types$figure_id)
-obj$clust_annot <- factor(source_types, levels = cell_types$source_label, labels = figure_labels)
+cell_types <- obj$clust_annot
+colors <- obj@misc$cell_type_colors[levels(cell_types)]
+if (!is.factor(cell_types) || anyNA(cell_types) || anyNA(colors) ||
+    length(colors) != nlevels(cell_types) || !length(colors)) {
+    stop("The RDS must contain clust_annot as a factor and a color for each level in misc$cell_type_colors.")
+}
 
 config <- ShinyCell2::createConfig(obj, meta.to.include = fields, legendCols = 1L)
 config$UI <- unname(labels[config$ID])
 config$default <- c(1L, 2L, 0L, 0L)[match(config$ID, fields)]
-config$fCL[config$ID == "clust_annot"] <- paste(cell_types$color, collapse = "|")
+config$fCL[config$ID == "clust_annot"] <- paste(colors, collapse = "|")
 config$fRow[config$ID == "seurat_clusters"] <-
     ceiling(config$fRow[config$ID == "seurat_clusters"] / 2)
 
