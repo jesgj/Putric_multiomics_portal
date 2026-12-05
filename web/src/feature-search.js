@@ -123,7 +123,7 @@ export function searchFeatures(features, query, limit = DEFAULT_LIMIT) {
  *   input: HTMLInputElement,
  *   results: HTMLUListElement,
  *   hint: HTMLElement,
- *   announcement: HTMLElement,
+ *   announcement?: HTMLElement,
  *   onSelect: (feature: Feature) => void | Promise<void>,
  *   defaultHint?: string
  * }} options
@@ -148,7 +148,7 @@ export function createFeatureSearch({
 
   function render() {
     clearTimeout(announcementTimer);
-    announcement.textContent = "";
+    if (announcement) announcement.textContent = "";
     const query = input.value.trim();
     if (!query) {
       currentMatches = [];
@@ -161,7 +161,7 @@ export function createFeatureSearch({
     const summary = count
       ? `${count} ${count === 1 ? "match" : "matches"} shown.`
       : `No feature matches “${query}”.`;
-    announcementTimer = setTimeout(() => { announcement.textContent = summary; }, 300);
+    if (announcement) announcementTimer = setTimeout(() => { announcement.textContent = summary; }, 300);
     hint.hidden = true;
     results.replaceChildren();
 
