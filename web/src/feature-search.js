@@ -123,6 +123,7 @@ export function searchFeatures(features, query, limit = DEFAULT_LIMIT) {
  *   input: HTMLInputElement,
  *   results: HTMLUListElement,
  *   hint: HTMLElement,
+ *   announcement: HTMLElement,
  *   onSelect: (feature: Feature) => void | Promise<void>,
  *   defaultHint?: string
  * }} options
@@ -132,10 +133,12 @@ export function createFeatureSearch({
   input,
   results,
   hint,
+  announcement,
   onSelect,
   defaultHint = "Try GENE_A, GENE_B, or peak_1.",
 }) {
   let currentMatches = [];
+  let announcementTimer;
 
   function showHint(text) {
     hint.hidden = false;
@@ -144,6 +147,8 @@ export function createFeatureSearch({
   }
 
   function render() {
+    clearTimeout(announcementTimer);
+    announcement.textContent = "";
     const query = input.value.trim();
     if (!query) {
       currentMatches = [];
@@ -152,13 +157,18 @@ export function createFeatureSearch({
     }
 
     currentMatches = searchFeatures(features, query);
+    const count = currentMatches.length;
+    const summary = count
+      ? `${count} ${count === 1 ? "match" : "matches"} shown.`
+      : `No feature matches “${query}”.`;
+    announcementTimer = setTimeout(() => { announcement.textContent = summary; }, 300);
     hint.hidden = true;
     results.replaceChildren();
 
     if (currentMatches.length === 0) {
       const empty = document.createElement("li");
       empty.className = "feature-empty";
-      empty.textContent = `No feature matches “${query}”.`;
+      empty.textContent = summary;
       results.append(empty);
       return;
     }
@@ -178,7 +188,13 @@ export function createFeatureSearch({
       meta.textContent = `${feature.type} · ${formatFeatureLocation(feature)}`;
 
       button.append(title, meta);
-      button.title = feature.description ?? feature.id;
+      const detail = feature.description || (feature.id !== feature.name ? feature.id : "");
+      if (detail) {
+        const description = document.createElement("span");
+        description.className = "feature-meta";
+        description.textContent = detail;
+        button.append(description);
+      }
       button.addEventListener("click", () => {
         void onSelect(feature);
       });

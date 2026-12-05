@@ -1,19 +1,17 @@
 :root {
+  --panel-border: #bdeeff42;
+  --focus-ring: #b2fbf1;
+  --accent-text: #a8deee;
+  --secondary-text: #d2e9f1;
+  --foreground: #edfaff;
+  --muted-text: #bbd8e7;
+  --panel-background: linear-gradient(145deg, #759cb935, #0e24383e 60%, #375d7c3d);
+  --panel-shadow: inset 0 1px 2px #f0fcff55, 0 1rem 2.2rem #020e235e;
+  --control-active: #c6efff58;
   font-family: system-ui, sans-serif;
-  color: #172d2a;
-  background: #f4f7f5;
+  color: var(--foreground);
+  background: #091d33;
   line-height: 1.5;
-}
-
-@media (any-pointer: fine) {
-  :root:not(:has(.genome-page)) {
-    --physalia-cursor: url("/images/physalia-cursor.png") 2 7;
-    cursor: var(--physalia-cursor), auto;
-  }
-
-  :root:not(:has(.genome-page)) a[href] {
-    cursor: var(--physalia-cursor), pointer;
-  }
 }
 
 main {
@@ -24,30 +22,35 @@ main {
 
 .viewers {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
 }
 
-section {
-  padding: 1rem 1.25rem;
-  border: 1px solid #cbd9d3;
-  border-radius: 0.5rem;
-  background: white;
+.atlas-home :is(h1, h2) {
+  text-wrap: balance;
 }
 
-section h2 {
-  margin-top: 0;
+.atlas-home p {
+  text-wrap: pretty;
 }
 
-a {
-  color: #075c4e;
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 .atlas-home {
   position: relative;
   min-height: 100svh;
   margin: 0;
-  color: #edfaff;
+  color: var(--foreground);
   background:
     radial-gradient(ellipse at 85% 0%, #22647a, transparent 53%),
     radial-gradient(ellipse at 10% 47%, #103d54, transparent 60%),
@@ -88,11 +91,28 @@ a {
   opacity: 0;
 }
 
+.atlas-home main,
+.atlas-footer {
+  --atlas-gutter: clamp(1.25rem, 5vw, 4rem);
+  max-width: 70rem;
+  margin-inline: auto;
+  padding-inline: var(--atlas-gutter);
+}
+
 .atlas-home main {
   position: relative;
   isolation: isolate;
   margin: 0 auto;
-  padding: clamp(2.5rem, 5vw, 4.5rem) clamp(1.25rem, 5vw, 4rem) 4rem;
+  padding-block: clamp(2.5rem, 5vw, 4.5rem) 4rem;
+}
+
+.atlas-home main:has(+ .atlas-footer) {
+  padding-bottom: 0;
+}
+
+.atlas-footer {
+  position: relative;
+  padding-bottom: 4rem;
 }
 
 .atlas-hero {
@@ -128,7 +148,7 @@ a {
 
 .art-credit {
   margin: 1.15rem 0 0;
-  color: #bbd8e7;
+  color: var(--muted-text);
   font-size: 0.72rem;
   line-height: 1.55;
 }
@@ -138,6 +158,10 @@ a {
 }
 
 @media (max-width: 52rem) {
+  .viewers {
+    grid-template-columns: 1fr;
+  }
+
   .atlas-hero {
     grid-template-columns: 1fr;
     min-height: 0;
@@ -159,7 +183,7 @@ a {
 
 .atlas-hero h1 {
   margin: 0.75rem 0 1.25rem;
-  font-size: clamp(2.55rem, 6vw, 5.75rem);
+  font-size: clamp(2.55rem, 1rem + 4.5vw, 5.75rem);
   font-weight: 500;
   letter-spacing: -0.055em;
   line-height: 1.07;
@@ -172,15 +196,15 @@ a {
 .atlas-hero h1 span {
   display: block;
   margin-top: 0.6rem;
-  color: #a8deee;
+  color: var(--accent-text);
   font-size: 0.38em;
   letter-spacing: -0.03em;
 }
 
 .atlas-hero .intro {
   max-width: 37rem;
-  color: #d2e9f1;
-  font-size: clamp(1rem, 2vw, 1.2rem);
+  color: var(--secondary-text);
+  font-size: clamp(1rem, 0.75rem + 0.5vw, 1.2rem);
 }
 
 .atlas-home #release-status {
@@ -215,7 +239,7 @@ a {
   flex-direction: column;
   align-items: flex-start;
   padding: clamp(1.25rem, 2.5vw, 2rem);
-  border: 1px solid #bdeeff42;
+  border: 1px solid var(--panel-border);
   border-radius: 2.1rem;
   background:
     radial-gradient(ellipse at 12% -28%, #a9def953, transparent 64%),
@@ -226,6 +250,7 @@ a {
     inset 1px 0 2px #edfaff29,
     inset 0 -2px 5px #8bd3f13b,
     0 1rem 2.2rem #020e235e;
+  overflow: hidden;
   backdrop-filter: blur(9px) saturate(155%);
 }
 
@@ -245,21 +270,22 @@ a {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: 0;
-  border-radius: inherit;
+  inset: -15% -25%;
   background:
     radial-gradient(ellipse at 38% 0%, #a9fbf51f, transparent 56%),
     linear-gradient(122deg, transparent 28%, #a4eff012 47%, transparent 64%);
-  background-size: 155% 120%;
-  background-position: 35% 0;
   pointer-events: none;
 }
 
 .atlas-home .viewers h2 {
   margin: 0;
-  font-size: clamp(1.35rem, 2.1vw, 1.7rem);
+  font-size: clamp(1.35rem, 1rem + 0.85vw, 1.7rem);
   letter-spacing: -0.035em;
   line-height: 1.2;
+}
+
+.atlas-home .assay-name {
+  white-space: nowrap;
 }
 
 .atlas-home .viewers p {
@@ -272,7 +298,17 @@ a {
   font-size: 0.82rem;
 }
 
+.atlas-home .viewers p:has(+ .viewer-link:not([hidden])) {
+  margin-bottom: 0.9rem;
+}
+
+.atlas-home .viewers .viewer-link:not([hidden]) {
+  margin-top: auto;
+}
+
 .atlas-home .viewer-link:not([hidden]) {
+  box-sizing: border-box;
+  min-height: 2.75rem;
   display: inline-flex;
   align-items: center;
   gap: 0.6rem;
@@ -282,9 +318,14 @@ a {
   background: linear-gradient(155deg, #caefff38, #86bfd012 72%);
   box-shadow: inset 0 1px 1px #edfaff66, inset 0 -1px 2px #a0e4fb29;
   color: #f4fcff;
+  font-family: inherit;
   font-size: 0.85rem;
   font-weight: 650;
   text-decoration: none;
+}
+
+button.viewer-link {
+  cursor: pointer;
 }
 
 .atlas-home .viewer-link:hover,
@@ -293,12 +334,15 @@ a {
   text-decoration: underline;
 }
 
-.atlas-home .viewer-link:focus-visible {
-  outline: 2px solid #b2fbf1;
+.atlas-home .viewer-link:focus-visible,
+.atlas-home .art-credit a:focus-visible,
+.motion-toggle:focus-visible {
+  outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
 }
 
 .motion-toggle {
+  min-height: 2.75rem;
   margin-top: 0.4rem;
   padding: 0.35rem 0.65rem;
   border: 1px solid #bfeaff65;
@@ -374,6 +418,30 @@ a {
 }
 
 @keyframes glass-light {
-  from { background-position: 0% 0; opacity: 0.6; }
-  to { background-position: 100% 20%; opacity: 1; }
+  from { transform: translate(-12%, -4%); opacity: 0.6; }
+  to { transform: translate(12%, 4%); opacity: 1; }
+}
+
+.atlas-home :is(.viewer-link, .motion-toggle):active:not(:disabled) {
+  background: var(--control-active);
+}
+
+@media (forced-colors: active) {
+  .atlas-home #release-status::before,
+  .genome-page .status[data-tone="ok"]::before {
+    box-sizing: border-box;
+    border: 2px solid CanvasText;
+  }
+
+  .atlas-home .viewers section {
+    border-color: CanvasText;
+  }
+
+  .atlas-home .viewers section::before {
+    display: none;
+  }
+
+  .atlas-home :is(.viewer-link, .motion-toggle):active:not(:disabled) {
+    outline: 2px solid Highlight;
+  }
 }

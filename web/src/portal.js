@@ -1,6 +1,18 @@
 import "./portal.css";
 
 const releaseStatus = document.querySelector("#release-status");
+const studyGenome = import.meta.env.DEV || import.meta.env.MODE === "study";
+if (studyGenome) {
+  document.querySelector("#genome-status").textContent = "Dec23 assembly with ATAC-seq and WGBS tracks.";
+}
+
+function showHicLink() {
+  document.querySelector("#hic-link").hidden = false;
+  document.querySelector("#hic-availability").hidden = true;
+}
+
+if (import.meta.env.DEV) showHicLink();
+
 const motionToggle = document.querySelector(".motion-toggle");
 
 motionToggle.addEventListener("click", () => {
@@ -20,12 +32,7 @@ async function loadAtlasConfig() {
     ? `Release: ${config.release}`
     : "Study release in preparation.";
 
-  if (import.meta.env.DEV || import.meta.env.MODE === "study") {
-    document.querySelector("#genome-status").textContent = "Dec23 assembly with ATAC-seq and WGBS tracks.";
-  } else if (config.assemblyId) {
-    document.querySelector("#genome-status").textContent =
-      `Genome browser in preparation. Reference assembly: ${config.assemblyId}.`;
-  }
+  if (config.hicMapUrl) showHicLink();
 
   if (config.singleNucleusAppUrl) {
     const url = new URL(config.singleNucleusAppUrl, document.baseURI);

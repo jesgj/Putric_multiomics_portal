@@ -22,20 +22,24 @@
       </header>
 
       <main>
-        <section class="browser-toolbar" aria-label="Genome navigation">
+        <div class="browser-toolbar">
           <form id="locus-form" class="locus-form" novalidate>
             <label for="locus-input">Locus</label>
             <div class="input-row">
               <input
+                disabled
                 id="locus-input"
                 name="locus"
                 type="text"
                 inputmode="text"
                 autocomplete="off"
+                autocorrect="off"
+                autocapitalize="none"
                 spellcheck="false"
-                aria-describedby="locus-help"
+                enterkeyhint="go"
+                aria-describedby="locus-help navigation-message"
               >
-              <button type="submit">Go</button>
+              <button type="submit" disabled>Go</button>
             </div>
             <p id="locus-help" class="hint">
               Enter a contig, a 1-based inclusive interval
@@ -48,20 +52,22 @@
           <div class="select-form">
             <label for="chromosome-select">Contig</label>
             <div class="input-row">
-              <select id="chromosome-select"></select>
-              <button id="whole-genome" type="button">Whole genome</button>
+              <select id="chromosome-select" disabled></select>
+              <button id="whole-genome" type="button" disabled>Whole genome</button>
             </div>
           </div>
-        </section>
+          <a class="viewer-link annotation-jump" href="#feature-query" hidden>Search annotation</a>
+        </div>
 
         <div class="browser-layout">
-          <section class="viewer-panel" aria-labelledby="viewer-title">
-            <h2 id="viewer-title" class="sr-only">GenomeSpy tracks</h2>
-            <p id="genome-status" class="status" role="status">
-              Loading genome tracks…
+          <section class="viewer-panel">
+            <h2 class="sr-only">GenomeSpy tracks</h2>
+            <p id="genome-status" class="status">
+              Loading genome browser…
             </p>
-            <p id="genome-zoom-help" class="hint genome-zoom-help">
-              Zoom with <kbd>Ctrl</kbd> + scroll over the tracks. Drag sideways to move along the genome.
+            <p id="genome-announcement" class="sr-only" role="status"></p>
+            <p id="genome-zoom-help" class="hint genome-zoom-help" hidden>
+              Use <kbd>Ctrl</kbd> + scroll over the tracks to zoom. Drag sideways to move along the genome.
             </p>
             <div class="atac-scale" id="atac-scale" hidden>
               <span id="atac-range"></span>
@@ -72,29 +78,38 @@
             <div
               id="genome-view"
               class="genome-view"
+              role="region"
+              tabindex="-1"
               aria-label="GenomeSpy genome browser"
               aria-describedby="genome-zoom-help"
             ></div>
           </section>
 
-          <aside class="sidebar" aria-labelledby="feature-search-title">
-            <h2 id="feature-search-title">Search annotation</h2>
-            <form id="feature-search-form" role="search">
-              <label for="feature-query">Gene or peak</label>
-              <input
-                id="feature-query"
-                name="feature"
-                type="search"
-                autocomplete="off"
-                spellcheck="false"
-                aria-describedby="feature-hint"
-              >
-            </form>
-            <p id="feature-hint" class="hint"></p>
-            <ul id="feature-results" class="feature-results" aria-live="polite"></ul>
+          <aside class="sidebar">
+            <search aria-labelledby="feature-search-title">
+              <h2 id="feature-search-title">Search annotation</h2>
+              <form id="feature-search-form">
+                <label for="feature-query">Gene or peak</label>
+                <input
+                  disabled
+                  id="feature-query"
+                  name="feature"
+                  type="search"
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  enterkeyhint="search"
+                  aria-describedby="feature-hint"
+                >
+              </form>
+              <p id="feature-hint" class="hint"></p>
+              <p id="feature-announcement" class="sr-only" role="status"></p>
+              <ul id="feature-results" class="feature-results"></ul>
+            </search>
 
-            <section class="legend-card" aria-labelledby="legend-title">
-              <h3 id="legend-title">What is shown</h3>
+            <section class="legend-card">
+              <h3>What is shown</h3>
               <p id="track-key"></p>
               <p id="gene-start-key" hidden>Blocks are exons. Arrows along the connecting line show transcription direction.</p>
             </section>

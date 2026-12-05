@@ -3,6 +3,8 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <link rel="icon" href="data:,">
     <title>Hi-C contact map · Multi-omics Atlas</title>
     <script type="module" src="/src/hic.js"></script>
   </head>
@@ -13,10 +15,13 @@
         <h1 id="hic-title">Hi-C contact map</h1>
         <p>Gonodendron · <i>Physalia utriculus</i></p>
       </header>
-      <section class="hic-panel" aria-labelledby="hic-title">
-        <p id="hic-status" role="status"></p>
+      <div class="hic-panel">
+        <p id="hic-status">Loading Hi-C map…</p>
+        <p id="hic-announcement" class="sr-only" role="status"></p>
+        <noscript>Enable JavaScript to open the Hi-C viewer.</noscript>
+        <button id="hic-retry" class="viewer-link" type="button" hidden>Retry loading map</button>
         <div id="hic-viewer"></div>
-      </section>
+      </div>
     </main>
   </body>
 </html>

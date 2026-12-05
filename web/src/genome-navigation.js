@@ -1,12 +1,12 @@
 /**
- * Coordinate parsing, validation, and navigation helpers for the synthetic
- * GenomeSpy prototype.
+ * Coordinate parsing, validation, and navigation helpers for the
+ * GenomeSpy browser.
  *
  * Human-readable locus strings are 1-based inclusive. GenomeSpy's locus scale
  * and the bundled BED/bedGraph assets use 0-based half-open intervals.
  */
 
-const LOCUS_PATTERN = /^([^:\s]+)(?::([0-9][0-9,]*(?:-[0-9][0-9,]*)?))?$/;
+const LOCUS_PATTERN = /^([^:\s]+)(?::(\d+|\d{1,3}(?:,\d{3})+)(?:-(\d+|\d{1,3}(?:,\d{3})+))?)?$/;
 
 export class LocusParseError extends Error {
   constructor(message) {
@@ -85,7 +85,7 @@ export async function loadChromSizes(url) {
  * }}
  */
 export function parseLocus(value, chromSizes) {
-  const text = String(value ?? "").trim().replaceAll(",", "");
+  const text = String(value ?? "").trim();
   if (!text) {
     throw new LocusParseError("Enter a locus, for example chr1:101-200.");
   }
@@ -112,7 +112,7 @@ export function parseLocus(value, chromSizes) {
   const size = chromSizes.sizes.get(chrom);
   if (size === undefined) {
     throw new LocusParseError(
-      `Unknown contig "${chrom}". Choose one of: ${chromSizes.order.join(", ")}.`,
+      `Unknown contig "${chrom}". Choose a name from the Contig list.`,
     );
   }
 
@@ -127,9 +127,9 @@ export function parseLocus(value, chromSizes) {
     };
   }
 
-  const [startText, endText] = match[2].split("-");
-  const start1 = Number(startText);
-  const end1 = endText === undefined ? start1 : Number(endText);
+  const [, , startText, endText] = match;
+  const start1 = Number(startText.replaceAll(",", ""));
+  const end1 = endText === undefined ? start1 : Number(endText.replaceAll(",", ""));
 
   if (!Number.isSafeInteger(start1) || !Number.isSafeInteger(end1)) {
     throw new LocusParseError("Locus coordinates must be integers.");

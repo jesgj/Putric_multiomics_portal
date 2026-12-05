@@ -1,10 +1,5 @@
-.genome-page {
-  color-scheme: dark;
-  --panel-border: #bdeeff42;
-  --muted-text: #bbd8e7;
-}
-
-.genome-page * {
+.genome-page :is(.browser-toolbar, .sidebar, .atac-scale) :is(input, select, button),
+.genome-view {
   box-sizing: border-box;
 }
 
@@ -16,7 +11,7 @@
 
 .browser-header h1 {
   margin: 1.15rem 0 0.35rem;
-  font-size: clamp(2.2rem, 5vw, 4rem);
+  font-size: clamp(2.2rem, 1rem + 3.75vw, 4rem);
   font-weight: 500;
   letter-spacing: -0.055em;
   line-height: 1.08;
@@ -24,7 +19,7 @@
 
 .browser-header .eyebrow {
   margin: 0;
-  color: #a8deee;
+  color: var(--accent-text);
   font-size: 1rem;
 }
 
@@ -47,6 +42,7 @@
 
 .genome-page main {
   max-width: none;
+  margin: 0;
   padding: 1.4rem 0 0;
 }
 
@@ -54,8 +50,8 @@
   padding: 1rem 1.15rem;
   border: 1px solid var(--panel-border);
   border-radius: 1.35rem;
-  background: linear-gradient(145deg, #759cb935, #0e24383e 60%, #375d7c3d);
-  box-shadow: inset 0 1px 2px #f0fcff55, 0 1rem 2.2rem #020e235e;
+  background: var(--panel-background);
+  box-shadow: var(--panel-shadow);
 }
 
 .browser-toolbar {
@@ -67,7 +63,7 @@
 .genome-page label {
   display: block;
   margin-bottom: 0.35rem;
-  color: #d2e9f1;
+  color: var(--secondary-text);
   font-size: 0.83rem;
   font-weight: 650;
 }
@@ -77,18 +73,23 @@
   gap: 0.55rem;
 }
 
-.genome-page :is(input, select, button) {
+.genome-page :is(.browser-toolbar, .sidebar, .atac-scale) :is(input, select, button) {
   font: inherit;
 }
 
-.genome-page :is(input, select) {
+.genome-page :is(.browser-toolbar, .sidebar) :is(input, select) {
+  font-size: max(1rem, 1em);
   min-width: 0;
   width: 100%;
   padding: 0.6rem 0.75rem;
   border: 1px solid #bdeaff55;
   border-radius: 0.65rem;
   background: #071b2c;
-  color: #edfaff;
+  color: var(--foreground);
+}
+
+.genome-page input[aria-invalid="true"] {
+  border-color: #ffb1b9;
 }
 
 .genome-page input::placeholder {
@@ -97,7 +98,7 @@
 }
 
 .genome-page :is(a, input, select, button):focus-visible {
-  outline: 2px solid #b2fbf1;
+  outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
 }
 
@@ -113,7 +114,7 @@
   cursor: pointer;
 }
 
-.genome-page .input-row button:hover {
+.genome-page .input-row button:hover:not(:disabled) {
   background: #c6efff36;
 }
 
@@ -177,9 +178,6 @@
 
 .genome-page .viewer-panel {
   min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
 }
 
 .status {
@@ -191,7 +189,7 @@
   border: 1px solid var(--panel-border);
   border-radius: 0.75rem;
   background: #d9f4ff12;
-  color: #d2e9f1;
+  color: var(--secondary-text);
   font-size: 0.83rem;
 }
 
@@ -205,7 +203,7 @@
 }
 
 .genome-view {
-  --genome-spy-foreground: #d2e9f1;
+  --genome-spy-foreground: var(--secondary-text);
   --genome-spy-stroke: #7295ad;
   --genome-spy-grid: #234157;
   --genome-spy-chromosome-tick: #82a6bf;
@@ -244,7 +242,7 @@
   border: 1px solid var(--panel-border);
   border-radius: 0.65rem;
   background: #d9f4ff12;
-  color: #edfaff;
+  color: var(--foreground);
   text-align: left;
   cursor: pointer;
   overflow-wrap: anywhere;
@@ -272,10 +270,7 @@
 .genome-page .legend-card {
   margin-top: 1rem;
   padding: 0.85rem 0 0;
-  border: 0;
   border-top: 1px solid var(--panel-border);
-  border-radius: 0;
-  background: none;
 }
 
 .legend-card h3 {
@@ -283,21 +278,55 @@
   font-size: 0.88rem;
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+.genome-page .annotation-jump:not([hidden]) {
+  display: none;
+}
+
+.genome-page :is(input, select, button):disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 
 @media (max-width: 52rem) {
+  .genome-page .annotation-jump:not([hidden]) {
+    display: inline-flex;
+    justify-self: start;
+  }
+
   .browser-toolbar,
   .browser-layout {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 26rem) {
+  .select-form .input-row {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 22rem) {
+  .locus-form .input-row {
+    flex-wrap: wrap;
+  }
+
+  .genome-page .select-form select {
+    padding-inline: 0.6rem;
+  }
+}
+
+.genome-page :is(.input-row button, .feature-result):active:not(:disabled) {
+  background: var(--control-active);
+}
+
+@media (pointer: coarse) {
+  .genome-page :is(.browser-toolbar, .sidebar, .atac-scale) :is(input, select, button) {
+    min-block-size: 2.75rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .genome-page :is(.input-row button, .feature-result):active:not(:disabled) {
+    outline: 2px solid Highlight;
   }
 }

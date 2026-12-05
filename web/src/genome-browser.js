@@ -35,6 +35,7 @@ function must(selector) {
 const elements = {
   container: must("#genome-view"),
   status: must("#genome-status"),
+  announcement: must("#genome-announcement"),
   locusForm: must("#locus-form"),
   locusInput: must("#locus-input"),
   navigationMessage: must("#navigation-message"),
@@ -47,12 +48,17 @@ const elements = {
 
 /** @param {string} text @param {"info" | "ok" | "error"} [tone] */
 function setStatus(text, tone = "info") {
-  elements.status.textContent = text;
+  if (elements.status.textContent !== text) elements.status.textContent = text;
   elements.status.dataset.tone = tone;
+  if (tone !== "info" && elements.announcement.textContent !== text) {
+    elements.announcement.textContent = text;
+  }
 }
 
 /** @param {string} [text] */
-function showNavigationMessage(text = "") {
+function showNavigationMessage(text = "", invalidLocus = false) {
+  if (invalidLocus) elements.locusInput.setAttribute("aria-invalid", "true");
+  else elements.locusInput.removeAttribute("aria-invalid");
   elements.navigationMessage.textContent = text;
   elements.navigationMessage.hidden = !text;
 }
@@ -64,7 +70,7 @@ function fillChromosomeSelect(chromSizes) {
   for (const contig of chromSizes.order) {
     const size = chromSizes.sizes.get(contig);
     elements.chromosomeSelect.append(
-      new Option(`${contig} (${size.toLocaleString()} bp)`, contig),
+      new Option(`${contig} (${size.toLocaleString("en")} bp)`, contig),
     );
   }
 }
@@ -234,13 +240,17 @@ async function main() {
       : target.chrom;
   }
 
+  elements.locusInput.addEventListener("input", () => {
+    if (elements.locusInput.hasAttribute("aria-invalid")) showNavigationMessage();
+  });
+
   elements.locusForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
       const target = parseLocus(elements.locusInput.value, chromSizes);
       await navigate(target);
     } catch (error) {
-      showNavigationMessage(error?.message ?? String(error));
+      showNavigationMessage(error?.message ?? String(error), true);
       elements.locusInput.focus();
     }
   });
@@ -267,10 +277,12 @@ async function main() {
     input: elements.featureInput,
     results: elements.featureResults,
     hint: elements.featureHint,
+    announcement: must("#feature-announcement"),
     defaultHint: `Try ${example}.`,
     onSelect: async (feature) => {
       try {
         await navigate(locusForFeature(feature, chromSizes));
+        elements.container.focus();
       } catch (error) {
         showNavigationMessage(error?.message ?? String(error));
       }
@@ -288,12 +300,12 @@ async function main() {
   scale.addEventListener("domain", scheduleSync);
   syncFromScale();
 
-  const readyMessage = `${chromSizes.order.length.toLocaleString()} contigs, ${features.length.toLocaleString()} searchable features.`;
+  const readyMessage = `${chromSizes.order.length.toLocaleString("en")} contigs, ${features.length.toLocaleString("en")} searchable features.`;
   function updateTrackStatus() {
     const sources = api.dataLoading.getSnapshot();
     const failure = sources.find((source) => source.status === "error");
     if (failure) {
-      setStatus(`Track loading failed in ${failure.viewPath}. ${failure.message ?? ""}`, "error");
+      setStatus("Some tracks could not load. Reload the page to try again.", "error");
     } else if (sources.some((source) => source.status === "loading")) {
       setStatus("Loading visible tracks…");
     } else {
@@ -311,18 +323,22 @@ async function main() {
     chromSizes,
     features,
   };
+  document.querySelectorAll(".browser-toolbar :disabled, #feature-query:disabled")
+    .forEach((control) => { control.disabled = false; });
+  must(".annotation-jump").hidden = false;
+  must("#genome-zoom-help").hidden = false;
   document.documentElement.dataset.genomeBrowser = "ready";
 
   window.addEventListener(
     "pagehide",
-    () => {
+    (event) => {
+      if (event.persisted) return;
       try {
         api.finalize();
       } catch (error) {
         console.error(error);
       }
     },
-    { once: true },
   );
 }
 
