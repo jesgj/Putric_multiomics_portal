@@ -37,8 +37,7 @@ config <- ShinyCell2::createConfig(obj, meta.to.include = fields, legendCols = 1
 config$UI <- unname(labels[config$ID])
 config$default <- c(1L, 2L, 0L, 0L)[match(config$ID, fields)]
 config$fCL[config$ID == "clust_annot"] <- paste(colors, collapse = "|")
-config$fRow[config$ID == "seurat_clusters"] <-
-    ceiling(config$fRow[config$ID == "seurat_clusters"] / 2)
+config$fRow <- ceiling(config$fRow / 2)
 
 dir.create(output, recursive = TRUE)
 ShinyCell2::makeShinyFiles(
