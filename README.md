@@ -1,27 +1,41 @@
-# Multi-omics Atlas
+# *Physalia utriculus* Multi-omics Atlas
 
-This monorepo houses a static study portal and GenomeSpy browser for GitHub Pages, plus a separately built ShinyCell2 application for Posit Connect Cloud.
+<img src="web/public/images/physalia-engraving.webp" alt="Historical illustration of a Physalia utriculus colony" width="145" align="right">
 
-| Path | Responsibility |
+The bluebottle is a colonial siphonophore. Its specialised zooids share a genome and perform different roles within the colony. This atlas accompanies a study of the molecular basis of that division of labour. It brings genomic annotations, tissue-level epigenomics, and gonodendron chromatin contacts and nuclear gene expression into three complementary viewers. [Study preprint](https://doi.org/10.64898/2026.08.01.742136)
+
+**[Explore the gonodendron single-nucleus atlas](https://01a233bd-19ae-65a0-7b61-055e6ab784db.share.connect.posit.cloud/)**
+
+## What the atlas covers
+
+| View | Biological question | Data shown |
+| --- | --- | --- |
+| **Genome browser** · GenomeSpy | How do chromatin accessibility and CpG methylation vary across colony structures at the same locus? | Dec23 reference assembly and gene models, ATAC-seq coverage and called peaks across four structures, and CpG methylation across five structures. Each assay has two biological replicates per structure. |
+| **Gonodendron contact map** · Juicebox.js | Which genomic regions make contact in the gonodendron, the reproductive structure of the colony? | One Hi-C contact matrix with navigation across scaffolds and a choice of resolutions. |
+| **Gonodendron single-nucleus atlas** · ShinyCell2 | Which annotated cell populations express a gene of interest? | A UMAP of 5,573 nuclei with 14 annotated populations, 19 Seurat clusters, and controls for comparing RNA expression. |
+
+The genome browser uses the **Dec23** coordinate system, which spans 5,236 scaffolds and approximately 3.12 Gb. Both epigenomic assays cover developing gastrozooids (DGZ), gastrozooids (GZ), gonodendron (GD), and tentacles (TE, labelled DZ in the archive). WGBS also covers the pneumatophore (PN). Search for `SPG7` to see an annotated locus and compare tracks across structures or between replicates. [Study preprint](https://doi.org/10.64898/2026.08.01.742136)
+
+## How to read the genomic tracks
+
+- **ATAC-seq** shows accessibility as RPGC-normalised coverage. The structure-level track averages the two replicates. Shared peak bars mark genomic intervals covered by called peaks in both replicates.
+- **Whole-genome bisulfite sequencing (WGBS)** shows CpG methylation as a fraction from 0 to 1. The structure-level track averages replicate fractions only at CpGs measured in both. A measured zero is retained.
+
+The [web documentation](web/README.md) describes the track calculations and coordinate conventions. The [single-nucleus annotation table](shinycell2/cell-types.csv) records the figure labels and colours used by the expression viewer.
+
+## Data and citation
+
+| Assay | ArrayExpress accession |
 | --- | --- |
-| `web/` | Portal, genome browser, and small public configuration and index files |
-| `shinycell2/` | Generated ShinyCell2 application and its deployment dependencies |
-| `scripts/` | Offline asset preparation, browser configuration generation, and validation |
-| `metadata/` | Source manifests for structures, samples, and assets |
-| `tests/` | Coordinate, index, and browser validation |
-| `documentation/` | Deployment, data dictionary, user guide, and maintenance documentation |
+| Comparative ATAC-seq | [E-MTAB-17264](https://www.ebi.ac.uk/biostudies/arrayexpress/studies/E-MTAB-17264) |
+| Comparative WGBS | [E-MTAB-17267](https://www.ebi.ac.uk/biostudies/arrayexpress/studies/E-MTAB-17267) |
+| Gonodendron Hi-C | [E-MTAB-17439](https://www.ebi.ac.uk/biostudies/arrayexpress/studies/E-MTAB-17439) |
+| Gonodendron single-nucleus RNA-seq | [E-MTAB-17263](https://www.ebi.ac.uk/biostudies/arrayexpress/studies/E-MTAB-17263) |
 
-Start with the [architecture and implementation plan](multiomics_atlas_architecture_and_implementation_plan.md), particularly the P0 inventory and P1 feasibility gates. Populate the study manifests before building application assets. Deployment workflows, the R dependency lock, license, and citation metadata are pending.
+**Cite the study.** González-Rajal Á, D’Araujo TY, Ovchinnikov V, García-Junco Alcalá JL, et al. (2026). *Integrative genomics of the siphonophore Physalia utriculus reveals the regulatory logic of colonial division of labour and the molecular basis of venom activity*. [bioRxiv preprint](https://doi.org/10.64898/2026.08.01.742136)
 
-The [atlas configuration](web/public/config/atlas.json) is the frontend entry point for release metadata and service URLs. The [metadata guide](metadata/README.md) defines how source manifests feed the public build.
+## Portal availability
 
-## Local development environment
+The single-nucleus viewer is live on Posit Connect Cloud. The public portal on GitHub Pages is pending. Implementation and deployment details are in the [web documentation](web/README.md) and [ShinyCell2 documentation](shinycell2/README.md).
 
-On Linux x86-64, run `pixi install --locked` to recreate the offline
-track-preparation environment from `pixi.lock`. If Pixi was bootstrapped locally
-in this checkout, use `.tools/bin/pixi` in place of `pixi`.
-
-Use `pixi run` to invoke Python, SAMtools, deepTools, and the UCSC BigBed
-utilities. See the [web guide](web/README.md) to run the local portal with Node.js and npm. The Python preparation scripts
-can start with the standard library, so there is no separate uv environment yet.
-The ShinyCell2 deployment will have its own R dependency lock in `shinycell2/`.
+Illustration adapted from the Freshwater and Marine Image Bank, University of Washington. [Charles Bevalet, 1868](https://commons.wikimedia.org/wiki/File:FMIB_50115_Physalia_utriculus_(Eschscholtz).jpeg)
