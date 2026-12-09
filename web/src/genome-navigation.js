@@ -7,6 +7,7 @@
  */
 
 const LOCUS_PATTERN = /^([^:\s]+)(?::(\d+|\d{1,3}(?:,\d{3})+)(?:-(\d+|\d{1,3}(?:,\d{3})+))?)?$/;
+const CROSS_CONTIG_PATTERN = /^([^:\s]+):([\d,]+)-([^:\s]+):([\d,]+)$/;
 
 export class LocusParseError extends Error {
   constructor(message) {
@@ -77,6 +78,7 @@ export async function loadChromSizes(url) {
  * @param {{order: string[], sizes: Map<string, number>}} chromSizes
  * @returns {{
  *   chrom: string,
+ *   endChrom?: string,
  *   start: number,
  *   end: number,
  *   wholeGenome: boolean,
@@ -99,6 +101,18 @@ export function parseLocus(value, chromSizes) {
       wholeChromosome: false,
       point: false,
     };
+  }
+
+  const crossContig = CROSS_CONTIG_PATTERN.exec(text);
+  if (crossContig) {
+    const [, chrom, start, endChrom, end] = crossContig;
+    if (chrom === endChrom) return parseLocus(`${chrom}:${start}-${end}`, chromSizes);
+    const left = parseLocus(`${chrom}:${start}-${start}`, chromSizes);
+    const right = parseLocus(`${endChrom}:${end}-${end}`, chromSizes);
+    if (chromSizes.order.indexOf(chrom) > chromSizes.order.indexOf(endChrom)) {
+      throw new LocusParseError("The interval end must not precede its start.");
+    }
+    return { ...left, endChrom, end: right.end };
   }
 
   const match = LOCUS_PATTERN.exec(text);
@@ -172,7 +186,7 @@ export function parseLocus(value, chromSizes) {
 /**
  * Format a 0-based half-open interval as a 1-based inclusive locus.
  *
- * @param {{chrom: string, start: number, end: number, wholeGenome?: boolean, wholeChromosome?: boolean}} locus
+ * @param {{chrom: string, endChrom?: string, start: number, end: number, wholeGenome?: boolean, wholeChromosome?: boolean}} locus
  * @returns {string}
  */
 export function formatLocus(locus) {
@@ -182,7 +196,8 @@ export function formatLocus(locus) {
   if (locus.wholeChromosome) {
     return locus.chrom;
   }
-  return `${locus.chrom}:${locus.start + 1}-${locus.end}`;
+  const endContig = locus.endChrom ? `${locus.endChrom}:` : "";
+  return `${locus.chrom}:${locus.start + 1}-${endContig}${locus.end}`;
 }
 
 /**
@@ -222,18 +237,26 @@ export function formatDomain(domain, chromSizes) {
 }
 
 /**
- * Return the contig to select for a complex domain, or "*" for multiple.
+ * Return the contig to select, "*" for the whole genome, or "" for a partial
+ * interval spanning multiple contigs.
  *
- * @param {Array<{chrom?: string}>|undefined} domain
+ * @param {Array<{chrom?: string, pos?: number}>|undefined} domain
+ * @param {{order: string[], sizes: Map<string, number>}} chromSizes
  * @returns {string}
  */
-export function contigForDomain(domain) {
-  if (!Array.isArray(domain) || domain.length < 2) {
+export function contigForDomain(domain, chromSizes) {
+  const [left, right] = domain ?? [];
+  if (!left?.chrom || !right?.chrom) return "";
+
+  if (
+    left.chrom === chromSizes.order[0] &&
+    right.chrom === chromSizes.order.at(-1) &&
+    left.pos === 0 &&
+    right.pos === chromSizes.sizes.get(right.chrom) - 1
+  ) {
     return "*";
   }
-  return domain[0]?.chrom && domain[0].chrom === domain[1]?.chrom
-    ? domain[0].chrom
-    : "*";
+  return left.chrom === right.chrom ? left.chrom : "";
 }
 
 /**
@@ -262,7 +285,7 @@ export async function zoomToLocus(scale, locus, chromSizes, options = {}) {
   await scale.zoomTo(
     [
       { chrom: locus.chrom, pos: locus.start },
-      { chrom: locus.chrom, pos: Math.max(locus.start, locus.end - 1) },
+      { chrom: locus.endChrom ?? locus.chrom, pos: locus.end - 1 },
     ],
     transition,
   );

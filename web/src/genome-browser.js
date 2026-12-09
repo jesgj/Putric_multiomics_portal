@@ -5,7 +5,6 @@ import { studyGenomeSpec, studyLocus } from "./study-genome.js";
 import {
   contigForDomain,
   formatDomain,
-  formatLocus,
   loadChromSizes,
   locusForFeature,
   parseLocus,
@@ -67,6 +66,9 @@ function showNavigationMessage(text = "", invalidLocus = false) {
 function fillChromosomeSelect(chromSizes) {
   elements.chromosomeSelect.replaceChildren();
   elements.chromosomeSelect.append(new Option("Whole genome", "*"));
+  const multipleContigs = new Option("Multiple contigs", "");
+  multipleContigs.disabled = true;
+  elements.chromosomeSelect.append(multipleContigs);
   for (const contig of chromSizes.order) {
     const size = chromSizes.sizes.get(contig);
     elements.chromosomeSelect.append(
@@ -189,17 +191,17 @@ async function main() {
   fillChromosomeSelect(chromSizes);
 
   let syncScheduled = false;
-  function syncFromScale() {
+  function syncFromScale(updateFocusedInput = false) {
     const domain = scale.getComplexDomain();
     if (!Array.isArray(domain)) {
       return;
     }
 
-    const contig = contigForDomain(domain);
+    const contig = contigForDomain(domain, chromSizes);
     elements.chromosomeSelect.value = contig;
 
     const locus = contig === "*" ? "*" : formatDomain(domain, chromSizes);
-    if (document.activeElement !== elements.locusInput) {
+    if (updateFocusedInput || document.activeElement !== elements.locusInput) {
       elements.locusInput.value = locus;
     }
     if (study) {
@@ -234,10 +236,7 @@ async function main() {
   async function navigate(target) {
     showNavigationMessage();
     await zoomToLocus(scale, target, chromSizes);
-    elements.locusInput.value = formatLocus(target);
-    elements.chromosomeSelect.value = target.wholeGenome
-      ? "*"
-      : target.chrom;
+    syncFromScale(true);
   }
 
   elements.locusInput.addEventListener("input", () => {

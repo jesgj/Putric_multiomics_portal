@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
-    "build:study": "pixi run --manifest-path ../pixi.toml python ../scripts/prepare_genome_browser.py --download-peaks && pixi run --manifest-path ../pixi.toml python ../scripts/prepare_wgbs.py && pixi run --manifest-path ../pixi.toml python ../scripts/prepare_condition_tracks.py && vite build --mode study",
+    "build:study": "node build-study.js",
     "preview": "vite preview --host 127.0.0.1"
   },
   "devDependencies": {
