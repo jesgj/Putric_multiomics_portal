@@ -6,6 +6,12 @@ The bluebottle is a colonial siphonophore. Its specialised zooids share a genome
 
 **[Explore the gonodendron single-nucleus atlas](https://01a233bd-19ae-65a0-7b61-055e6ab784db.share.connect.posit.cloud/)**
 
+## Atlas demo
+
+Follow a search for `SPG7` in the genome browser, zoom into gonodendron Hi-C contacts on `scaffold_2`, and colour the single-nucleus UMAP by Seurat cluster. This 32-second walkthrough uses the study data and the published ShinyCell viewer.
+
+https://github.com/user-attachments/assets/577f87b2-cb93-488c-9caa-42b014c3433a
+
 ## What the atlas covers
 
 | View | Biological question | Data shown |
