@@ -8,13 +8,17 @@ Rscript -e 'shiny::runApp("runtime-assets", host = "127.0.0.1", port = 43148)'
 ```
 
 Open <http://127.0.0.1:43148/>. The default build reads
-`../sn_rnaseq/putric_gd_seurat_obj_figure.rds` and generates the Shiny app in
+`../sn_rnaseq/putric_gd_seurat_obj_shinycell2.rds` and generates the Shiny app in
 `runtime-assets/`. For a new build alongside an existing one, pass the input
 RDS and a new output directory to `build.R`.
 
 The viewer uses the RNA `data` layer, the original 2D UMAP, the
 `clust_annot` cell-type labels, and `seurat_clusters`. Keep the generated
 files together so Shiny can read their relative paths.
+
+The RNA selectors search both annotated names and stable IDs. Each result
+shows its ID to distinguish genes with the same name. The bubble plot and
+heatmap accept IDs and unambiguous annotated names in their gene list.
 
 The build applies the atlas theme from `theme/`. Set `ATLAS_PORTAL_URL`
 in the Shiny process to show a return link to the portal.

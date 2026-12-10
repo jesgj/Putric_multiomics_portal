@@ -3,7 +3,7 @@ args <- commandArgs(trailingOnly = TRUE)
 if (length(args) > 2L) {
     stop("Usage: Rscript build.R [input.rds] [output-directory]")
 }
-input <- if (length(args) >= 1L) args[[1L]] else "../sn_rnaseq/putric_gd_seurat_obj_figure.rds"
+input <- if (length(args) >= 1L) args[[1L]] else "../sn_rnaseq/putric_gd_seurat_obj_shinycell2.rds"
 output <- if (length(args) == 2L) args[[2L]] else "runtime-assets"
 if (file.exists(output)) {
     stop("Choose a new output directory: ", output)
@@ -65,6 +65,8 @@ writeLines(lines, server)
 
 source("theme/apply.R")
 initialize_umap_controls(output)
+source("theme/apply-gene-search.R")
+apply_gene_search(output, obj[["RNA"]][[]])
 reuse_umap_legend(output)
 apply_atlas_theme(output)
 apply_expression_palette(output)
