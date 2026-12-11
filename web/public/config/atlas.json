@@ -4,9 +4,11 @@
   "genomeSpec": "genome/spec.json",
   "featureIndex": "search/manifest.json",
   "trackManifest": "data/track-manifest.tsv",
-  "hicMapUrl": null,
+  "hicMapUrl": "https://ftp.ebi.ac.uk/pub/databases/biostudies/E-MTAB-/439/E-MTAB-17439/Files/HiC_GD.hic",
   "singleNucleusAppUrl": "https://01a233bd-19ae-65a0-7b61-055e6ab784db.share.connect.posit.cloud/",
   "enaAccession": null,
-  "arrayExpressAccessions": [],
+  "arrayExpressAccessions": {
+    "hi-c": "E-MTAB-17439"
+  },
   "releaseDoi": null
 }

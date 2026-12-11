@@ -328,6 +328,12 @@ button.viewer-link {
   cursor: pointer;
 }
 
+.atlas-home .archive-link {
+  margin-top: 0.6rem;
+  color: #d3e9f3;
+  font-size: 0.85rem;
+}
+
 .atlas-home .viewer-link:hover,
 .atlas-home .viewer-link:focus-visible {
   background: #c6efff36;
@@ -335,6 +341,7 @@ button.viewer-link {
 }
 
 .atlas-home .viewer-link:focus-visible,
+.atlas-home .archive-link:focus-visible,
 .atlas-home .art-credit a:focus-visible,
 .motion-toggle:focus-visible {
   outline: 2px solid var(--focus-ring);
