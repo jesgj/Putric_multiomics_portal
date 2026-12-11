@@ -3,6 +3,34 @@ export const atacConditions = ["DGZ", "DZ", "GD", "GZ"];
 export const wgbsConditions = [...atacConditions, "PN"];
 export const wgbsSamples = [...studySamples, "PN_1", "PN_2"];
 export const studyLocus = "scaffold_1:250000-500000";
+export const rnaStructures = ["DGZ", "GD", "GZ", "PN", "TE"];
+export const rnaFiles = rnaStructures.flatMap((structure) =>
+  [1, 2].flatMap((replicate) => ["fwd", "rev"].map((strand) => `RNAseq_${structure}_${replicate}.${strand}.bw`))
+);
+export const rnaWindowLimit = 5_000_000;
+const zenodoFiles = "https://zenodo.org/api/records/25089258/files";
+export const zenodoFastaUrl = `${zenodoFiles}/Physalia_utriculus.genome.v1.0.fasta/content`;
+
+function rnaTracks(assetUrl, structure, replicates) {
+  return [["fwd", "forward", "#eab978"], ["rev", "reverse", "#f0a8c0"]].flatMap(([strand, label, color]) => {
+    const urls = [1, 2].map((replicate) =>
+      assetUrl(`RNAseq_${structure}_${replicate}.${strand}.bw`)
+    );
+    return (replicates ? urls : [urls]).map((url, index) => ({
+      name: `rna_${structure}_${strand}${replicates ? "_" + (index + 1) : ""}`,
+      title: `RNA-seq ${structure} / ${label} / ${replicates ? "replicate " + (index + 1) : "mean"}`,
+      height: 42,
+      data: { lazy: { type: "rnaBigWig", url, mean: !replicates, debounce: 450 } },
+      mark: { type: "rect", color },
+      encoding: {
+        ...locusEncoding("start", "end"),
+        y: { field: "score", type: "quantitative", axis: { title: "CPM", tickCount: 2 } },
+        y2: { value: 0 },
+        tooltip: [{ field: "score", title: "RNA-seq coverage (CPM)", format: ".3g" }],
+      },
+    }));
+  });
+}
 
 function trackLabel(sample) {
   const [condition, replicate] = sample.split("_");
@@ -17,7 +45,7 @@ function locusEncoding(start, end) {
   };
 }
 
-export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false) {
+export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, selectedRna = [], { atac = true, wgbs = true } = {}) {
   const atacTracks = replicates ? studySamples : atacConditions;
   const wgbsTracks = replicates ? wgbsSamples : wgbsConditions;
   const bedEncoding = locusEncoding("chromStart", "chromEnd");
@@ -108,7 +136,7 @@ export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false) {
           annotation("exons", "#d2e9f1", 14),
         ],
       },
-      {
+      ...(atac ? [{
         name: "atac",
         spacing: 7,
         resolve: {
@@ -176,8 +204,10 @@ export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false) {
             },
           ];
         }),
-      },
-      ...wgbsTracks.map((sample, index) => {
+      }] : []),
+      ...rnaStructures.filter((structure) => selectedRna.includes(structure))
+        .flatMap((structure) => rnaTracks(assetUrl, structure, replicates)),
+      ...(wgbs ? wgbsTracks : []).map((sample, index) => {
         const { label, replicate } = trackLabel(sample);
         return {
           name: `wgbs_${sample}`,

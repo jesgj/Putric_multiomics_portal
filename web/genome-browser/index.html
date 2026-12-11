@@ -19,6 +19,12 @@
           <a class="viewer-link" id="condition-tracks" href="./">By condition</a>
           <a class="viewer-link" id="replicate-tracks" href="?replicates">Replicates</a>
         </nav>
+        <form class="rna-track-form" id="rna-track-form" hidden>
+          <fieldset id="rna-structures">
+            <legend>RNA-seq structures</legend>
+          </fieldset>
+          <button type="submit" class="viewer-link" disabled>Apply</button>
+        </form>
       </header>
 
       <main>
@@ -66,9 +72,19 @@
               Loading genome browser…
             </p>
             <p id="genome-announcement" class="sr-only" role="status"></p>
+            <div class="genome-navigation" id="genome-navigation" role="group" aria-label="Genome navigation" hidden>
+              <button type="button" class="viewer-link" data-pan="-1" aria-label="Pan left">←</button>
+              <button type="button" class="viewer-link" data-pan="1" aria-label="Pan right">→</button>
+              <button type="button" class="viewer-link" data-zoom="2" aria-label="Zoom out">−</button>
+              <button type="button" class="viewer-link" data-zoom="0.5" aria-label="Zoom in">+</button>
+            </div>
             <p id="genome-zoom-help" class="hint genome-zoom-help" hidden>
               Use <kbd>Ctrl</kbd> + scroll over the tracks to zoom. Drag sideways to move along the genome.
             </p>
+            <div id="rna-zoom-hint" class="rna-zoom-hint" hidden>
+              <p class="hint">RNA-seq coverage is available at 5 Mb or closer.</p>
+              <button type="button" class="viewer-link" id="zoom-to-rna">Zoom to RNA-seq</button>
+            </div>
             <div class="atac-scale" id="atac-scale" hidden>
               <span id="atac-range"></span>
               <button type="button" class="viewer-link" id="atac-scale-toggle">Fix scale</button>

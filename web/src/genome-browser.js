@@ -1,7 +1,8 @@
 import { embed } from "@genome-spy/core";
 import "./portal.css";
 import "./genome-browser.css";
-import { studyGenomeSpec, studyLocus } from "./study-genome.js";
+import { rnaStructures, rnaWindowLimit, studyGenomeSpec, studyLocus, zenodoFastaUrl } from "./study-genome.js";
+import "./mean-bigwig.js";
 import {
   contigForDomain,
   formatDomain,
@@ -117,12 +118,20 @@ function bindAtacScale(api) {
 async function main() {
   const query = new URLSearchParams(location.search);
   const study = (import.meta.env.DEV || import.meta.env.MODE === "study") && !query.has("demo");
+  const atac = study && (!import.meta.env.DEV || __LOCAL_GENOME_ASSETS__.atac);
+  const wgbs = study && (!import.meta.env.DEV || __LOCAL_GENOME_ASSETS__.wgbs);
   const replicates = query.has("replicates");
   const perTrackAtac = query.get("atacScale") === "per-track";
+  const requestedRna = query.has("rna") ? query.getAll("rna") : rnaStructures;
+  const selectedRna = rnaStructures.filter((structure) => requestedRna.includes(structure));
   const directory = study ? (import.meta.env.DEV ? "__local/genome" : "genome") : "demo/genome";
   const trackUrl = (file) => {
-    if (study && !import.meta.env.DEV && file === "reference.fa" && import.meta.env.VITE_REFERENCE_FASTA_URL) {
-      return import.meta.env.VITE_REFERENCE_FASTA_URL;
+    const rnaUrl = import.meta.env.VITE_RNASEQ_BASE_URL;
+    if (study && rnaUrl && file.startsWith("RNAseq_")) {
+      return new URL(file, rnaUrl.replace(/\/?$/, "/")).href;
+    }
+    if (study && file === "reference.fa" && (!import.meta.env.DEV || !__LOCAL_GENOME_ASSETS__.fasta)) {
+      return import.meta.env.VITE_REFERENCE_FASTA_URL || zenodoFastaUrl;
     }
     const wgbsUrl = import.meta.env.VITE_WGBS_BASE_URL;
     if (study && !import.meta.env.DEV && wgbsUrl && file.startsWith("WGBS_")) {
@@ -130,20 +139,20 @@ async function main() {
     }
     return assetUrl(`${directory}/${file}`);
   };
-  const spec = study ? studyGenomeSpec(trackUrl, replicates, perTrackAtac) : trackUrl("spec.json");
+  const spec = study ? studyGenomeSpec(trackUrl, replicates, perTrackAtac, selectedRna, { atac, wgbs }) : trackUrl("spec.json");
   const example = study ? "mikado.scaffold_1G17 or SPG7" : "GENE_A or peak_1";
   const label = study ? "Physalia utriculus · Dec23" : "Synthetic demo";
   document.title = `${label} · Genome browser`;
   must("#assembly-label").textContent = label;
   must("#study-description").textContent = study
-    ? "Dec23 reference and gene models, ATAC-seq (E-MTAB-17264), and WGBS (E-MTAB-17267)."
+    ? ["Dec23 reference and gene models", "strand-specific RNA-seq", ...(atac ? ["ATAC-seq"] : []), ...(wgbs ? ["WGBS"] : [])].join(" · ")
     : "Synthetic gene models, ATAC peaks, and WGBS signal.";
   const atacScaleDescription = perTrackAtac ? "an independent RPGC scale for each track" : "a shared RPGC scale";
-  must("#track-key").textContent = study
-    ? replicates
-      ? `Blue shows ATAC signal on ${atacScaleDescription}, mint shows called peaks, and lavender shows CpG methylation (0–1).`
-      : `Blue shows mean ATAC signal on ${atacScaleDescription}, mint shows peak regions shared by both replicates, and lavender shows mean methylation at CpGs measured in both (0–1).`
-    : "The demo shows synthetic gene models, called peaks, and DNA methylation signal.";
+  must("#track-key").textContent = study ? [
+    atac && `Blue shows ${replicates ? "" : "mean "}ATAC signal on ${atacScaleDescription}, and mint shows ${replicates ? "called" : "shared"} peaks.`,
+    `Gold and pink show ${replicates ? "" : "mean "}forward and reverse RNA-seq coverage (CPM).`,
+    wgbs && (replicates ? "Lavender shows CpG methylation (0–1)." : "Lavender shows mean methylation at CpGs measured in both replicates (0–1)."),
+  ].filter(Boolean).join(" ") : "The demo shows synthetic gene models, called peaks, and DNA methylation signal.";
   must("#gene-start-key").hidden = !study;
   elements.locusInput.placeholder = study ? studyLocus : "chr1:1-500";
   elements.featureInput.placeholder = study ? "SPG7" : "GENE_A";
@@ -152,9 +161,24 @@ async function main() {
   const conditionLink = must("#condition-tracks");
   const replicateLink = must("#replicate-tracks");
   const atacScaleLink = must("#atac-scale-mode");
+  const rnaForm = must("#rna-track-form");
+  const rnaOptions = must("#rna-structures");
+  const rnaZoomHint = must("#rna-zoom-hint");
   if (study) {
     must("#track-mode").hidden = false;
     (replicates ? replicateLink : conditionLink).setAttribute("aria-current", "page");
+    for (const structure of rnaStructures) {
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.name = "rna";
+      checkbox.value = structure;
+      checkbox.checked = selectedRna.includes(structure);
+      checkbox.disabled = true;
+      const label = document.createElement("label");
+      label.append(checkbox, structure);
+      rnaOptions.append(label);
+    }
+    rnaForm.hidden = false;
   }
 
   setStatus("Loading genome tracks…");
@@ -177,7 +201,7 @@ async function main() {
   if (!scale) {
     throw new Error('The specification is missing the named "locus" scale.');
   }
-  if (study) {
+  if (atac) {
     if (perTrackAtac) {
       must("#atac-range").textContent = "ATAC · Per-track RPGC scale (GenomeSpy default)";
       must("#atac-scale-toggle").hidden = true;
@@ -189,6 +213,34 @@ async function main() {
   }
 
   fillChromosomeSelect(chromSizes);
+  const genomeLength = chromSizes.order.reduce((sum, chrom) => sum + chromSizes.sizes.get(chrom), 0);
+  const navigation = must("#genome-navigation");
+
+  async function moveViewport(width, shift = 0) {
+    const [start, end] = scale.getDomain();
+    const span = Math.min(genomeLength, Math.max(1, Math.round(width)));
+    const midpoint = (start + end) / 2 + shift;
+    const left = Math.max(0, Math.min(genomeLength - span, Math.round(midpoint - span / 2)));
+    try {
+      showNavigationMessage();
+      await scale.zoomTo([left, left + span - 1], { duration: 220 });
+      syncFromScale(true);
+    } catch (error) {
+      showNavigationMessage(error?.message ?? String(error));
+    }
+  }
+
+  for (const button of navigation.querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      const [start, end] = scale.getDomain();
+      const span = end - start;
+      const { zoom = 1, pan = 0 } = button.dataset;
+      void moveViewport(span * Number(zoom), span * Number(pan) / 2);
+    });
+  }
+  must("#zoom-to-rna").addEventListener("click", () => {
+    void moveViewport(rnaWindowLimit);
+  });
 
   let syncScheduled = false;
   function syncFromScale(updateFocusedInput = false) {
@@ -198,6 +250,8 @@ async function main() {
     }
 
     const contig = contigForDomain(domain, chromSizes);
+    const [start, end] = scale.getDomain();
+    rnaZoomHint.hidden = !study || !selectedRna.length || end - start <= rnaWindowLimit;
     elements.chromosomeSelect.value = contig;
 
     const locus = contig === "*" ? "*" : formatDomain(domain, chromSizes);
@@ -207,6 +261,8 @@ async function main() {
     if (study) {
       const tracks = new URLSearchParams({ locus });
       if (perTrackAtac) tracks.set("atacScale", "per-track");
+      for (const structure of selectedRna) tracks.append("rna", structure);
+      if (!selectedRna.length) tracks.set("rna", "");
       conditionLink.search = tracks.toString();
       tracks.set("replicates", "");
       replicateLink.search = tracks.toString();
@@ -299,6 +355,19 @@ async function main() {
   scale.addEventListener("domain", scheduleSync);
   syncFromScale();
 
+  rnaForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const selection = new FormData(rnaForm).getAll("rna");
+    if (selection.length === selectedRna.length && selection.every((structure) => selectedRna.includes(structure))) {
+      return;
+    }
+    const next = new URLSearchParams((replicates ? replicateLink : conditionLink).search);
+    next.delete("rna");
+    for (const structure of selection) next.append("rna", structure);
+    if (!selection.length) next.set("rna", "");
+    location.search = next.toString();
+  });
+
   const readyMessage = `${chromSizes.order.length.toLocaleString("en")} contigs, ${features.length.toLocaleString("en")} searchable features.`;
   function updateTrackStatus() {
     const sources = api.dataLoading.getSnapshot();
@@ -322,10 +391,11 @@ async function main() {
     chromSizes,
     features,
   };
-  document.querySelectorAll(".browser-toolbar :disabled, #feature-query:disabled")
+  document.querySelectorAll(".browser-toolbar :disabled, #feature-query:disabled, #rna-track-form :disabled")
     .forEach((control) => { control.disabled = false; });
   must(".annotation-jump").hidden = false;
   must("#genome-zoom-help").hidden = false;
+  navigation.hidden = false;
   document.documentElement.dataset.genomeBrowser = "ready";
 
   window.addEventListener(

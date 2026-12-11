@@ -23,19 +23,26 @@ The Vite development server serves local assets with byte ranges. The regular `n
 
 ## Build with study data
 
-Run `npm run build:study` from `web/`. The build reads `genome.zip` and the existing BigWigs from the paths above. It downloads the eight narrowPeak files directly from BioStudies, sorts them, and indexes them as BigBed against the Dec23 contig sizes. The build also converts the local WGBS bedGraphs to BigWig and calculates the condition summaries from the ATAC and WGBS replicates. GenomeSpy loads the generated files from `dist/genome/`. The downloads used for conversion are temporary. Both `.tools/` and `web/dist/` are ignored by Git.
+Run `npm run build:study` from `web/`. The build downloads and verifies the FASTA and GFF3 from [Zenodo 25089258](https://zenodo.org/records/25089258) and caches them under `.tools/zenodo/25089258/`. It generates the FASTA index, contig sizes, gene and exon BigBeds, and gene search index from those files. It also downloads the eight narrowPeak files from BioStudies, indexes them as BigBed, and prepares ATAC and WGBS tracks using the local inputs above. Both `.tools/` and `web/dist/` are ignored by Git.
+
+To generate just the reference index and annotation assets, run `pixi run python scripts/prepare_genome_browser.py --zenodo --reference-only` from the repository root.
 
 If the study requires reviewer access, set the build environment secret `ARRAYEXPRESS_REVIEWER_KEY` or use the existing local `.URLS_for_reviewers` file. The build uses the credential only for the BioStudies download.
 
-For GitHub Pages, host the extracted Dec23 `reference.fa` and the generated WGBS BigWigs externally, then run:
+For GitHub Pages, host the generated WGBS BigWigs externally, then run:
 
 ```sh
-VITE_REFERENCE_FASTA_URL=https://data.example.org/reference.fa \
 VITE_WGBS_BASE_URL=https://data.example.org/wgbs/ \
 npm run build:study -- --base=/REPOSITORY/
 ```
 
-The external hosts must support HTTP byte ranges and allow the Pages origin through CORS. `VITE_WGBS_BASE_URL` points to a directory containing the ten replicate `WGBS_*_CpG.bw` files and the five `WGBS_*_mean_CpG.bw` summary files and skips their build-time conversion. This keeps the FASTA and WGBS outside the Pages artifact. Deploy `web/dist/` as the build artifact. It includes the FASTA index, annotations, ATAC BigWigs, and generated peak BigBeds.
+External hosts must support HTTP byte ranges and allow the Pages origin through CORS. `VITE_WGBS_BASE_URL` points to a directory containing the ten replicate `WGBS_*_CpG.bw` files and the five `WGBS_*_mean_CpG.bw` summary files and skips their build-time conversion. GenomeSpy streams the FASTA from Zenodo's public file API. Set `VITE_REFERENCE_FASTA_URL` only if mirroring the byte-identical FASTA. Deploy `web/dist/` as the build artifact. It includes the FASTA index, annotations, ATAC BigWigs, generated peak BigBeds, and the 20 verified RNA-seq BigWigs.
+
+The build downloads the RNA-seq files once from [Zenodo](https://doi.org/10.5281/zenodo.25089258), verifies their checksums, and includes them in the site artifact. For local development, run `pixi run python scripts/prepare_rnaseq.py` from the repository root. If the combined site exceeds the GitHub Pages size limit, set `VITE_RNASEQ_BASE_URL` to an HTTPS directory that serves the same 20 BigWigs with byte ranges and CORS.
+
+All structures are selected by default. Change the **RNA-seq structures** selection and select **Apply** to refine what is shown. RNA-seq appears alongside any available ATAC-seq and WGBS tracks. **By condition** averages the two replicates for each strand within each structure, treating missing coverage as zero. At broad zoom levels the mean uses BigWig summaries. **Replicates** displays the four tracks for each selected structure separately.
+
+RNA-seq coverage loads at spans of up to 5 Mb. Zooming out pauses the RNA-seq requests while keeping the selected structures.
 
 Select **Open Hi-C viewer** on the portal to navigate to `/hic/` and load the study matrix. In development Vite serves byte ranges from the local study copy.
 

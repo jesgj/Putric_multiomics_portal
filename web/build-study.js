@@ -12,7 +12,8 @@ function run(command, args) {
 }
 
 for (const [script, ...args] of [
-  ["prepare_genome_browser.py", "--download-peaks"],
+  ...(env.VITE_RNASEQ_BASE_URL ? [] : [["prepare_rnaseq.py"]]),
+  ["prepare_genome_browser.py", "--zenodo", "--download-peaks"],
   ["prepare_wgbs.py"],
   ["prepare_condition_tracks.py"],
 ]) {

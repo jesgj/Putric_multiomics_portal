@@ -40,6 +40,31 @@
   color: #a5f4de;
 }
 
+.rna-track-form:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.55rem;
+  margin-top: 0.85rem;
+}
+
+.rna-track-form fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin: 0;
+  border: 1px solid #bdeaff55;
+  border-radius: 0.8rem;
+  padding: 0.5rem;
+}
+
+.rna-track-form label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+}
+
 .genome-page main {
   max-width: none;
   margin: 0;
@@ -132,6 +157,24 @@
 
 .genome-page .genome-zoom-help {
   margin: 0 0 0.6rem;
+}
+
+.genome-navigation:not([hidden]),
+.rna-zoom-hint:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.6rem;
+}
+
+.genome-navigation button {
+  justify-content: center;
+  min-width: 2.75rem;
+}
+
+.rna-zoom-hint .hint {
+  margin: 0;
 }
 
 .atac-scale:not([hidden]) {
