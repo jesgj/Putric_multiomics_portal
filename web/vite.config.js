@@ -10,7 +10,8 @@ const hicFile = entry("../.tools/reviewer/downloads/E-MTAB-17439/HiC_GD.hic");
 
 const genomeDir = entry("../.tools/genome-browser/");
 const atacDir = entry("../.tools/reviewer/downloads/E-MTAB-17264/");
-const rnaDir = entry("../.tools/zenodo/25089258/");
+const rnaDir = entry("../data/rnaseq/");
+const zenodoCache = entry("../.tools/zenodo/25089258/");
 const wgbsFiles = [
   ...wgbsSamples.map((sample) => `WGBS_${sample}_CpG.bw`),
   ...wgbsConditions.map((condition) => `WGBS_${condition}_mean_CpG.bw`),
@@ -27,7 +28,10 @@ const genomeFiles = new Map([
     `ATAC_${condition}_shared.bb`,
   ]).map((name) => [name, genomeDir + name]),
   ...wgbsFiles.map((name) => [name, genomeDir + name]),
-  ...rnaFiles.map((name) => [name, rnaDir + name]),
+  ...rnaFiles.map((name) => {
+    const trackedFile = rnaDir + name;
+    return [name, existsSync(trackedFile) ? trackedFile : zenodoCache + name];
+  }),
 ]);
 
 export default defineConfig(({ mode }) => {

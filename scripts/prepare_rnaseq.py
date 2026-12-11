@@ -1,10 +1,11 @@
 """Cache the 20 public RNA-seq BigWigs for the portal."""
 
 from concurrent.futures import ThreadPoolExecutor
+from hashlib import file_digest
 from time import sleep
 from urllib.error import HTTPError, URLError
 
-from prepare_genome_browser import OUT, zenodo_asset
+from prepare_genome_browser import OUT, ROOT, zenodo_asset
 
 # Published checksums for forward and reverse coverage in Zenodo 25089258.
 CHECKSUMS = {
@@ -23,6 +24,13 @@ CHECKSUMS = {
 
 def download(asset):
     filename, checksum = asset
+    tracked_copy = ROOT / "data/rnaseq" / filename
+    if tracked_copy.is_file():
+        with tracked_copy.open("rb") as handle:
+            if file_digest(handle, "md5").hexdigest() != checksum:
+                raise ValueError(f"Zenodo checksum mismatch for {tracked_copy}")
+        print(f"Verified {filename}", flush=True)
+        return
     for delay in (15, 30, None):
         try:
             zenodo_asset(OUT.parent / "zenodo/25089258", filename, checksum)
