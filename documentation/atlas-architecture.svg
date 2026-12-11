@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+  <title id="title">Physalia utriculus multi-omics portal architecture</title>
+  <desc id="desc">Public deployment architecture. The GitHub Pages portal links to GenomeSpy, Juicebox.js, and ShinyCell2. The viewers use prepared genomic assets, a deposited Hi-C matrix, and a prepared ShinyCell2 bundle. ENA and ArrayExpress/BioStudies remain the authoritative study archives.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#071d2b"/>
+      <stop offset="0.6" stop-color="#12384d"/>
+      <stop offset="1" stop-color="#15243d"/>
+    </linearGradient>
+    <linearGradient id="card" x2="0.85" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#2c5870"/>
+      <stop offset="1" stop-color="#19374e"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#8bd7e5"/>
+    </marker>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; fill: #f0fbff; }
+      .kicker { fill: #a7e4ec; font-size: 16px; font-weight: bold; letter-spacing: 2.6px; }
+      .heading { font-size: 49px; font-weight: bold; }
+      .species { font-family: Georgia, serif; font-style: italic; font-weight: normal; }
+      .subtitle { fill: #c8e4ee; font-size: 23px; }
+      .name { font-size: 30px; font-weight: bold; }
+      .detail { fill: #d5eaf2; font-size: 21px; }
+      .small { fill: #cbe5ee; font-size: 18px; }
+      .panel { fill: url(#card); stroke: #6794a8; stroke-width: 1.5; }
+      .asset { fill: #102d41; stroke: #4c768b; stroke-width: 1.5; }
+      .connector { fill: none; stroke: #8bd7e5; stroke-width: 2.5; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <path fill="url(#background)" d="M0 0h1600v900H0z"/>
+  <text class="kicker" x="80" y="67">DEPLOYMENT ARCHITECTURE</text>
+  <text class="heading" x="80" y="123"><tspan class="species">Physalia utriculus</tspan> multi-omics portal</text>
+  <text class="subtitle" x="80" y="161">One entry point for genome tracks, chromatin contacts, and single-nucleus expression</text>
+
+  <rect class="panel" x="480" y="198" width="640" height="96" rx="22"/>
+  <text class="name" x="800" y="239" text-anchor="middle">Study portal</text>
+  <text class="detail" x="800" y="273" text-anchor="middle">Static site · Vite + GitHub Pages</text>
+
+  <path class="connector" d="M800 294v26H300v35"/>
+  <path class="connector" d="M800 294v61"/>
+  <path class="connector" d="M800 294v26h500v35"/>
+
+  <g>
+    <rect class="panel" x="80" y="362" width="440" height="154" rx="22"/>
+    <text class="kicker" x="108" y="394">LINEAR GENOMICS · GITHUB PAGES</text>
+    <text class="name" x="108" y="433">GenomeSpy</text>
+    <text class="detail" x="108" y="469">Gene models, ATAC and WGBS tracks</text>
+    <text class="detail" x="108" y="495">Locus navigation and feature search</text>
+  </g>
+  <g>
+    <rect class="panel" x="580" y="362" width="440" height="154" rx="22"/>
+    <text class="kicker" x="608" y="394">3D GENOMICS · GITHUB PAGES</text>
+    <text class="name" x="608" y="433">Juicebox.js</text>
+    <text class="detail" x="608" y="469">Gonodendron chromatin contacts</text>
+    <text class="detail" x="608" y="495">Interactive Hi-C heatmap</text>
+  </g>
+  <g>
+    <rect class="panel" x="1080" y="362" width="440" height="154" rx="22"/>
+    <text class="kicker" x="1108" y="394">EXPRESSION · POSIT CONNECT CLOUD</text>
+    <text class="name" x="1108" y="433">ShinyCell2</text>
+    <text class="detail" x="1108" y="469">Gonodendron cell populations</text>
+    <text class="detail" x="1108" y="495">Interactive gene expression in R/Shiny</text>
+  </g>
+
+  <path class="connector" d="M300 573v-51"/>
+  <path class="connector" d="M800 573v-51"/>
+  <path class="connector" d="M1300 573v-51"/>
+
+  <g>
+    <rect class="asset" x="80" y="573" width="440" height="150" rx="18"/>
+    <text class="kicker" x="108" y="606">OFFLINE PREPARATION</text>
+    <text class="detail" x="108" y="639">Reference FASTA + GTF + assay tracks</text>
+    <text class="small" x="108" y="670">Validated, indexed tracks and search data</text>
+    <text class="small" x="108" y="697">served over HTTPS from a compatible host</text>
+  </g>
+  <g>
+    <rect class="asset" x="580" y="573" width="440" height="150" rx="18"/>
+    <text class="kicker" x="608" y="606">INDEXED CONTACT MAP</text>
+    <text class="detail" x="608" y="639">Deposited gonodendron .hic matrix</text>
+    <text class="small" x="608" y="670">Streamed over HTTPS from the archive</text>
+    <text class="small" x="608" y="697">or a compatible public asset host</text>
+  </g>
+  <g>
+    <rect class="asset" x="1080" y="573" width="440" height="150" rx="18"/>
+    <text class="kicker" x="1108" y="606">OFFLINE PREPARATION</text>
+    <text class="detail" x="1108" y="639">Finalized single-nucleus analysis object</text>
+    <text class="small" x="1108" y="670">Bundled with annotations and expression</text>
+    <text class="small" x="1108" y="697">data for the hosted Shiny application</text>
+  </g>
+
+  <path d="M80 773h1440" stroke="#6794a8" stroke-opacity=".7"/>
+  <text class="kicker" x="80" y="812">AUTHORITATIVE STUDY ARCHIVES</text>
+  <text class="detail" x="80" y="846">ENA for sequencing reads · ArrayExpress / BioStudies for processed study data</text>
+  <text class="small" x="1520" y="846" text-anchor="end">Browser streaming requires CORS and HTTP byte ranges.</text>
+</svg>

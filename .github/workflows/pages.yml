@@ -8,10 +8,16 @@ permissions:
 
 concurrency:
   group: atlas-pages
+  cancel-in-progress: true
+
+env:
+  # Bump to invalidate both caches when their contents or layout change.
+  CACHE_VERSION: v1
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 180
     permissions:
       contents: read
       pages: read
@@ -24,17 +30,78 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - name: Install web dependencies
+        run: npm ci
+        working-directory: web
+      - name: Run web tests
+        run: npm test
+        working-directory: web
       - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          cache: true
+          # Shared runners can read the cache, but only main may write it.
+          cache-write: ${{ github.ref == 'refs/heads/main' }}
+      - name: Run Python tests
+        run: pixi run python -m unittest discover -s tests -p "test_*.py" -v
+      - name: Restore raw study inputs
+        id: inputs-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .tools/zenodo/25089258/Physalia_utriculus.genome.v1.0.fasta
+            .tools/zenodo/25089258/Physalia_utriculus.annotation.v1.0.gff3
+            .tools/reviewer/downloads/E-MTAB-17264/ATAC_*.narrowPeak
+          key: study-inputs-${{ env.CACHE_VERSION }}-${{ hashFiles('scripts/prepare_genome_browser.py', 'pixi.lock') }}
+      - name: Restore prepared genome assets
+        id: prepared-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .tools/genome-browser/chrom.sizes
+            .tools/genome-browser/reference.fa.fai
+            .tools/genome-browser/genes.bb
+            .tools/genome-browser/exons.bb
+            .tools/genome-browser/features.json
+            .tools/genome-browser/ATAC_*.bb
+            .tools/genome-browser/.prepare-manifest.json
+            .tools/genome-browser/.condition-manifest.json
+          key: study-prepared-${{ env.CACHE_VERSION }}-${{ hashFiles('scripts/prepare_genome_browser.py', 'scripts/prepare_condition_tracks.py', 'web/src/study-genome.js', 'pixi.lock') }}
+      - name: Verify remote study assets
+        run: python3 scripts/check_remote_assets.py --origin "$PAGES_ORIGIN"
+        env:
+          PAGES_ORIGIN: ${{ steps.pages.outputs.origin }}
       - name: Verify BioStudies WGBS ranges and indexes
         run: python3 scripts/index_wgbs.py --check-remote --origin "$PAGES_ORIGIN"
         env:
           PAGES_ORIGIN: ${{ steps.pages.outputs.origin }}
-      - run: npm ci
-        working-directory: web
-      - run: npm run build:study -- --base="${PAGES_BASE_PATH%/}/"
+      - name: Build study site
+        run: npm run build:study -- --base="${PAGES_BASE_PATH%/}/"
         working-directory: web
         env:
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+      - name: Save raw study inputs
+        if: success() && github.ref == 'refs/heads/main' && steps.inputs-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .tools/zenodo/25089258/Physalia_utriculus.genome.v1.0.fasta
+            .tools/zenodo/25089258/Physalia_utriculus.annotation.v1.0.gff3
+            .tools/reviewer/downloads/E-MTAB-17264/ATAC_*.narrowPeak
+          key: ${{ steps.inputs-cache.outputs.cache-primary-key }}
+      - name: Save prepared genome assets
+        if: success() && github.ref == 'refs/heads/main' && steps.prepared-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .tools/genome-browser/chrom.sizes
+            .tools/genome-browser/reference.fa.fai
+            .tools/genome-browser/genes.bb
+            .tools/genome-browser/exons.bb
+            .tools/genome-browser/features.json
+            .tools/genome-browser/ATAC_*.bb
+            .tools/genome-browser/.prepare-manifest.json
+            .tools/genome-browser/.condition-manifest.json
+          key: ${{ steps.prepared-cache.outputs.cache-primary-key }}
       - uses: actions/upload-pages-artifact@v4
         with:
           path: web/dist
@@ -42,6 +109,7 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       pages: write
       id-token: write

@@ -1,1 +1,6 @@
-structure_id	label
+structure_id	label	archive_code	description
+DGZ	Developing gastrozooid	DGZ	Developing gastrozooid tissue; ATAC-seq, WGBS and bulk RNA-seq
+GD	Gonodendron	GD	Gonodendron, the reproductive zooid cluster; all assays, including Hi-C and single-nucleus RNA-seq
+GZ	Gastrozooid	GZ	Mature gastrozooid; ATAC-seq, WGBS and bulk RNA-seq
+PN	Pneumatophore	PN	Pneumatophore; WGBS and bulk RNA-seq
+TE	Tentacle	DZ	Tentacle; ATAC-seq and WGBS source files use the archive code DZ. Bulk RNA-seq files use TE.

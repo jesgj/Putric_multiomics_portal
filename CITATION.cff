@@ -1,0 +1,43 @@
+cff-version: 1.2.0
+message: "If you use the atlas or its software, please cite the study preprint and this repository."
+title: "Physalia utriculus multi-omics atlas"
+type: software
+authors:
+  - family-names: "González-Rajal"
+    given-names: "Álvaro"
+    orcid: "https://orcid.org/0000-0002-9230-0339"
+    affiliation: "Garvan Institute of Medical Research, Sydney, NSW, Australia"
+  - family-names: "D'Araujo"
+    given-names: "Tian Y."
+    orcid: "https://orcid.org/0000-0002-0674-361X"
+    affiliation: "Dr. John and Anne Chong Lab for Functional Genomics, Charles Perkins Centre, School of Life and Environmental Sciences, University of Sydney, Camperdown, NSW, Australia"
+  - family-names: "Ovchinnikov"
+    given-names: "Vladimir"
+    orcid: "https://orcid.org/0000-0003-0350-8478"
+    affiliation: "School of Biological and Behavioural Sciences, Queen Mary University of London, London, UK"
+  - family-names: "García-Junco Alcalá"
+    given-names: "Jesús L."
+    orcid: "https://orcid.org/0009-0003-0581-7714"
+    affiliation: "Centro Andaluz de Biología del Desarrollo, CSIC-Universidad Pablo de Olavide-Junta de Andalucía, Seville, Spain"
+repository-code: "https://github.com/jesgj/Putric_multiomics_portal"
+license: MIT
+abstract: >-
+  Code and configuration for the Physalia utriculus multi-omics atlas: a static
+  portal linking a GenomeSpy genome browser, a Juicebox.js gonodendron Hi-C
+  contact map, and a ShinyCell2 gonodendron single-nucleus RNA-seq viewer.
+preferred-citation:
+  type: article
+  title: "Integrative genomics of the siphonophore Physalia utriculus reveals the regulatory logic of colonial division of labour and the molecular basis of venom activity"
+  authors:
+    - family-names: "González-Rajal"
+      given-names: "Álvaro"
+    - family-names: "D'Araujo"
+      given-names: "Tian Y."
+    - family-names: "Ovchinnikov"
+      given-names: "Vladimir"
+    - family-names: "García-Junco Alcalá"
+      given-names: "Jesús L."
+  year: 2026
+  journal: "bioRxiv"
+  doi: "10.64898/2026.08.01.742136"
+  url: "https://doi.org/10.64898/2026.08.01.742136"

@@ -10,13 +10,20 @@ supplied contig names and lengths.
 
 WGBS tables with more than four tab-separated columns are accepted with a
 warning: the first four columns are validated as a bedGraph interval and value,
-while extra columns are ignored rather than interpreted. The text report lists
-the first 25 contigs by default; ``--json`` always includes all contigs.
+while extra columns are ignored rather than interpreted. ``--allow-header``
+suppresses the warning for leading comment/track/browser lines, and
+``--allow-extra-columns`` suppresses the extra-column warning (useful for the
+six-column MethylDackel files used by this project). ``--ignore-contig NAME``
+may be repeated to exclude control contigs such as ``lambda`` from chrom.sizes
+checks and failure status while still counting their intervals. The text report
+lists the first 25 contigs by default; ``--json`` always includes all contigs.
 
 Usage:
     python scripts/preflight_tracks.py atac-narrowpeak peaks.narrowPeak
     python scripts/preflight_tracks.py wgbs-bedgraph cpg.bedGraph \
         --chrom-sizes genome/chrom.sizes
+    python scripts/preflight_tracks.py wgbs-bedgraph cpg.bedGraph \
+        --ignore-contig lambda --allow-header --allow-extra-columns
     python scripts/preflight_tracks.py narrowpeak peaks.narrowPeak --json
 
 Exit status is 0 when no errors are found, 1 when validation errors are found
@@ -146,6 +153,8 @@ class PreflightReport:
     kind: str
     input_path: Path
     strict: bool = False
+    allow_header: bool = False
+    allow_extra_columns: bool = False
     records: int = 0
     data_lines: int = 0
     blank_lines: int = 0
@@ -163,6 +172,8 @@ class PreflightReport:
     chrom_sizes_path: Path | None = None
     chrom_sizes: dict[str, int] | None = None
     unused_chrom_sizes_contigs: list[str] = field(default_factory=list)
+    ignored_contig_names: tuple[str, ...] = ()
+    ignored_contigs: dict[str, ContigStats] = field(default_factory=dict)
     issues: IssueRecorder = field(default_factory=IssueRecorder)
 
     @property
@@ -184,6 +195,10 @@ class PreflightReport:
             s.min_start for s in self.contigs.values() if s.min_start is not None
         ]
         return min(starts) if starts else None
+
+    @property
+    def ignored_records(self) -> int:
+        return sum(stats.records for stats in self.ignored_contigs.values())
 
     @property
     def failed(self) -> bool:
@@ -510,18 +525,23 @@ def _process_bedgraph(
 
 
 def _record_interval(
-    report: PreflightReport, interval: tuple[str, int, int], line: int
+    report: PreflightReport,
+    interval: tuple[str, int, int],
+    line: int,
+    *,
+    ignored: bool = False,
 ) -> None:
     chrom, start, end = interval
-    stats = report.contigs.get(chrom)
+    collection = report.ignored_contigs if ignored else report.contigs
+    stats = collection.get(chrom)
     if stats is None:
-        if len(report.contigs) >= _MAX_CONTIGS:
+        if len(collection) >= _MAX_CONTIGS:
             raise PreflightInputError(
                 f"{report.input_path}: line {line}: more than {_MAX_CONTIGS} "
                 "distinct contigs; refusing to track more"
             )
         stats = ContigStats(name=chrom, first_line=line)
-        report.contigs[chrom] = stats
+        collection[chrom] = stats
 
     stats.records += 1
     if stats.min_start is None or start < stats.min_start:
@@ -529,7 +549,11 @@ def _record_interval(
     if stats.max_end is None or end > stats.max_end:
         stats.max_end = end
 
-    if report.chrom_sizes is not None and chrom in report.chrom_sizes:
+    if (
+        not ignored
+        and report.chrom_sizes is not None
+        and chrom in report.chrom_sizes
+    ):
         if end > report.chrom_sizes[chrom]:
             stats.oversize_records += 1
             if stats.first_oversize_line is None:
@@ -580,7 +604,9 @@ def _finalize_chrom_sizes(report: PreflightReport) -> None:
             )
 
     report.unused_chrom_sizes_contigs = [
-        name for name in sizes if name not in report.contigs
+        name
+        for name in sizes
+        if name not in report.contigs and name not in report.ignored_contigs
     ]
 
 
@@ -601,7 +627,7 @@ def _finalize_report(report: PreflightReport) -> None:
             "the intervals remain structurally valid",
         )
 
-    if report.kind == KIND_WGBS:
+    if report.kind == KIND_WGBS and not report.allow_extra_columns:
         expected = FORMAT_INFO[KIND_WGBS]["fields"]
         for count in sorted(report.column_counts):
             if count <= expected:
@@ -626,14 +652,28 @@ def preflight(
     chrom_sizes_path: Path | str | None = None,
     max_issue_examples: int = 100,
     strict: bool = False,
+    ignore_contigs: Iterable[str] = (),
+    allow_header: bool = False,
+    allow_extra_columns: bool = False,
 ) -> PreflightReport:
-    """Validate one narrowPeak or bedGraph file and return a report."""
+    """Validate one narrowPeak or bedGraph file and return a report.
+
+    ``ignore_contigs`` names control contigs (for example ``lambda``) whose
+    intervals are counted separately and excluded from the regular contig
+    table and chrom.sizes checks. ``allow_header`` keeps skipping comment,
+    track, and browser lines but does not warn about them. For bedGraph input,
+    ``allow_extra_columns`` keeps parsing only the first four fields but does
+    not warn about additional columns.
+    """
 
     normalized_kind = KIND_ALIASES.get(kind)
     if normalized_kind is None:
         raise ValueError(f"unknown format kind: {kind}")
     if max_issue_examples < 0:
         raise ValueError("max_issue_examples must be non-negative")
+
+    ignored_names = tuple(dict.fromkeys(ignore_contigs))
+    ignored_set = frozenset(ignored_names)
 
     path = Path(input_path)
     sizes: dict[str, int] | None = None
@@ -644,8 +684,11 @@ def preflight(
         kind=normalized_kind,
         input_path=path,
         strict=strict,
+        allow_header=allow_header,
+        allow_extra_columns=allow_extra_columns,
         chrom_sizes_path=Path(chrom_sizes_path) if chrom_sizes_path else None,
         chrom_sizes=sizes,
+        ignored_contig_names=ignored_names,
         issues=IssueRecorder(max_issue_examples),
     )
 
@@ -676,13 +719,14 @@ def preflight(
                 report.blank_lines += 1
                 continue
             if _is_non_data_line(text):
-                report.issues.add(
-                    "warning",
-                    "non_data_line",
-                    line_no,
-                    "comment, track, or browser line skipped; "
-                    "conversion inputs should be headerless",
-                )
+                if not allow_header:
+                    report.issues.add(
+                        "warning",
+                        "non_data_line",
+                        line_no,
+                        "comment, track, or browser line skipped; "
+                        "conversion inputs should be headerless",
+                    )
                 report.skipped_non_data_lines += 1
                 continue
 
@@ -733,6 +777,14 @@ def preflight(
                 continue
 
             chrom, start, end = interval
+            if chrom in ignored_set:
+                # Ignored control contigs are counted for the report but do not
+                # participate in contig/order/chrom.sizes validation or failure
+                # status. Interspersed control records must not disturb the
+                # ordering state of the real contigs either.
+                _record_interval(report, interval, line_no, ignored=True)
+                continue
+
             is_new_contig = chrom not in report.contigs
             _record_interval(report, interval, line_no)
 
@@ -832,6 +884,18 @@ def report_to_dict(report: PreflightReport) -> dict:
         "skipped_non_data_lines": report.skipped_non_data_lines,
         "contig_count": len(contigs),
         "contigs": contigs,
+        "ignored_contig_names": list(report.ignored_contig_names),
+        "ignored_contigs": [
+            {
+                "name": stats.name,
+                "first_line": stats.first_line,
+                "records": stats.records,
+                "observed_min_start": stats.min_start,
+                "observed_max_end": stats.max_end,
+            }
+            for stats in report.ignored_contigs.values()
+        ],
+        "ignored_records": report.ignored_records,
         "observed_min_start": report.observed_min_start,
         "observed_max_end": report.observed_max_end,
         "overlapping_intervals": report.overlap_records,
@@ -841,6 +905,8 @@ def report_to_dict(report: PreflightReport) -> dict:
         },
         "status": report.status,
         "strict": report.strict,
+        "allow_header": report.allow_header,
+        "allow_extra_columns": report.allow_extra_columns,
         "error_count": report.issues.error_count,
         "warning_count": report.issues.warning_count,
         "issue_counts": {
@@ -897,6 +963,11 @@ def format_report(report: PreflightReport, max_contigs: int = 25) -> str:
     lines.append(f"data lines: {report.data_lines}")
     lines.append(f"structurally valid intervals: {report.records}")
     lines.append(f"contigs: {len(report.contigs)}")
+    if report.ignored_contigs:
+        lines.append(
+            f"ignored contigs: {len(report.ignored_contigs)} "
+            f"({report.ignored_records} interval(s); excluded from checks)"
+        )
     max_end = report.observed_max_end
     lines.append(
         "observed max end: "
@@ -1028,6 +1099,15 @@ def format_report(report: PreflightReport, max_contigs: int = 25) -> str:
                 "use --json or --max-contigs 0 for all"
             )
 
+    if report.ignored_contigs:
+        lines.append("")
+        lines.append("ignored contigs (excluded from failure status):")
+        for stats in report.ignored_contigs.values():
+            lines.append(
+                f"  {_safe_name(stats.name)}: {stats.records} interval(s), "
+                f"observed {stats.min_start}-{stats.max_end}"
+            )
+
     if report.unused_chrom_sizes_contigs:
         names = report.unused_chrom_sizes_contigs
         preview = ", ".join(_safe_name(name) for name in names[:10])
@@ -1106,6 +1186,33 @@ def build_parser() -> argparse.ArgumentParser:
             action="store_true",
             help="treat warnings as validation failures",
         )
+        p.add_argument(
+            "--ignore-contig",
+            action="append",
+            default=[],
+            dest="ignore_contigs",
+            metavar="NAME",
+            help=(
+                "exclude a contig from chrom.sizes checks and failure status "
+                "(repeatable; for example --ignore-contig lambda)"
+            ),
+        )
+        p.add_argument(
+            "--allow-header",
+            action="store_true",
+            help=(
+                "skip comment/track/browser header lines without the "
+                "non_data_line warning"
+            ),
+        )
+        p.add_argument(
+            "--allow-extra-columns",
+            action="store_true",
+            help=(
+                "for WGBS bedGraph, validate the first four columns and "
+                "ignore extra columns without the extra_columns warning"
+            ),
+        )
 
     atac = subparsers.add_parser(
         "atac-narrowpeak",
@@ -1144,6 +1251,9 @@ def main(argv: Iterable[str] | None = None) -> int:
             chrom_sizes_path=args.chrom_sizes,
             max_issue_examples=args.max_issues,
             strict=args.strict,
+            ignore_contigs=args.ignore_contigs,
+            allow_header=args.allow_header,
+            allow_extra_columns=args.allow_extra_columns,
         )
     except PreflightInputError as exc:
         print(f"preflight_tracks: error: {exc}", file=sys.stderr)

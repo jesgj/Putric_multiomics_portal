@@ -1,15 +1,26 @@
-"""Prepare indexed Dec23 browser assets from Zenodo or a local study archive."""
+"""Prepare indexed Dec23 browser assets from Zenodo or a local study archive.
+
+The expensive extraction, indexing, and BigBed builds are incremental. A
+manifest at ``.tools/genome-browser/.prepare-manifest.json`` records the source
+inputs (FASTA/GFF archive or pinned Zenodo checksums plus narrowPeak files),
+the script version, and the expected outputs with sizes and SHA-256 digests.
+When every recorded input and output still matches, preparation is skipped.
+Use ``--force`` to rebuild anyway.
+"""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
+from datetime import datetime, timezone
 import hashlib
 import json
+import math
 import os
+from pathlib import Path
+import re
 import shutil
 import subprocess
-from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from urllib.error import URLError
 from urllib.parse import urlencode, unquote, urlsplit
 from urllib.request import HTTPRedirectHandler, build_opener, urlopen
@@ -19,9 +30,20 @@ SAMPLES = ("DGZ_1", "DGZ_2", "DZ_1", "DZ_2", "GD_1", "GD_2", "GZ_1", "GZ_2")
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / ".tools/genome-browser"
 ATAC = ROOT / ".tools/reviewer/downloads/E-MTAB-17264"
+MANIFEST = OUT / ".prepare-manifest.json"
 ZENODO_FILES = "https://zenodo.org/api/records/25089258/files"
 ZENODO_FASTA = ("Physalia_utriculus.genome.v1.0.fasta", "7997bbd27cdcebda54bf17b1484fef80")
 ZENODO_GFF = ("Physalia_utriculus.annotation.v1.0.gff3", "58ed3c8e72bcc94fd396be3b656d3f49")
+
+# Bump this whenever the build logic changes in a way that invalidates cached
+# outputs. The manifest schema itself has its own version.
+SCRIPT_VERSION = 2
+MANIFEST_VERSION = 1
+
+_INTEGER_SCORE_RE = re.compile(r"[+-]?[0-9]+\Z")
+_DECIMAL_SCORE_RE = re.compile(
+    r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?\Z"
+)
 
 
 def zenodo_asset(directory, filename, checksum):
@@ -55,7 +77,11 @@ class BioStudiesRedirect(HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def download_peaks(directory):
+def download_peaks(directory, force=False):
+    """Download the published narrowPeak files into a persistent directory."""
+
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
     key = os.environ.get("ARRAYEXPRESS_REVIEWER_KEY")
     reviewer_links = ROOT / ".URLS_for_reviewers"
     query = urlencode({"key": key}) if key else ""
@@ -70,6 +96,10 @@ def download_peaks(directory):
 
     def download(sample):
         filename = f"ATAC_{sample}.narrowPeak"
+        destination = directory / filename
+        if not force and destination.is_file() and destination.stat().st_size > 0:
+            print(f"Using cached {filename}", flush=True)
+            return
         if query:
             endpoint = f"https://www.ebi.ac.uk/biostudies/files/E-MTAB-17264/{filename}?{query}"
         else:
@@ -78,19 +108,25 @@ def download_peaks(directory):
                 f"E-MTAB-17264/Files/{filename}"
             )
         for attempt in range(3):
+            temporary = None
             try:
                 with build_opener(BioStudiesRedirect).open(endpoint, timeout=60) as response:
                     if response.headers.get_content_type() == "text/html":
                         raise ValueError(f"BioStudies returned HTML for {filename}")
-                    with (directory / filename).open("wb") as target:
-                        shutil.copyfileobj(response, target)
+                    with NamedTemporaryFile(dir=directory, delete=False) as raw:
+                        temporary = Path(raw.name)
+                        shutil.copyfileobj(response, raw)
                     size = response.headers.get("Content-Length")
-                    downloaded = (directory / filename).stat().st_size
+                    downloaded = temporary.stat().st_size
                     if not downloaded or (size is not None and downloaded != int(size)):
                         raise ValueError(f"Incomplete BioStudies download for {filename}")
+                temporary.chmod(0o644)
+                temporary.replace(destination)
                 print(f"Downloaded {filename}", flush=True)
                 return
             except (URLError, OSError, ValueError) as error:
+                if temporary is not None:
+                    temporary.unlink(missing_ok=True)
                 if attempt == 2:
                     status = getattr(error, "code", type(error).__name__)
                     raise RuntimeError(f"Could not download {filename} from BioStudies ({status})") from None
@@ -101,13 +137,59 @@ def download_peaks(directory):
 
 def bigbed(source, destination, chrom_sizes, bed_type, schema=None):
     sorted_bed = source.parent / "sorted.bed"
+    environment = dict(os.environ)
+    environment["LC_ALL"] = "C"
     with sorted_bed.open("wb") as handle:
         subprocess.run(["sort", "-k1,1", "-k2,2n", source], stdout=handle,
-                       env={"LC_ALL": "C"}, check=True)
+                       env=environment, check=True)
     command = ["bedToBigBed", f"-type={bed_type}", "-tab"]
     if schema:
         command.append(f"-as={schema}")
     subprocess.run([*command, sorted_bed, chrom_sizes, destination], check=True)
+
+
+def parse_narrowpeak_score(text, source, line_number):
+    """Return (BED score 0..1000, original integer score).
+
+    narrowPeak scores are integers, commonly 0..1000. Some published files use
+    integer-valued decimals or values outside the conventional range. Accept
+    integer-like spellings, clamp only the BED score, and preserve the original
+    numeric value in the extra ``originalScore`` column. Malformed scores fail
+    with the source filename and line number rather than being coerced.
+    """
+
+    stripped = text.strip()
+    if _INTEGER_SCORE_RE.fullmatch(stripped):
+        original = int(stripped)
+    elif _DECIMAL_SCORE_RE.fullmatch(stripped):
+        value = float(stripped)
+        if not math.isfinite(value) or not value.is_integer():
+            raise ValueError(
+                f"{source}:{line_number}: invalid narrowPeak score {text!r}; "
+                "expected an integer"
+            )
+        original = int(value)
+    else:
+        raise ValueError(
+            f"{source}:{line_number}: invalid narrowPeak score {text!r}; "
+            "expected an integer"
+        )
+    return max(0, min(original, 1000)), original
+
+
+def _is_header_line(text):
+    stripped = text.lstrip()
+    if stripped.startswith("#"):
+        return True
+    if stripped.startswith("track") and (
+        len(stripped) == 5 or stripped[5].isspace()
+    ):
+        return True
+    if stripped.startswith("browser") and (
+        len(stripped) == 7 or stripped[7].isspace()
+    ):
+        return True
+    return False
 
 
 def prepare_peaks(staging, peak_dir, chrom_sizes):
@@ -125,25 +207,237 @@ float signalValue; "Signal value"
 float pValue; "Negative log10 p-value"
 float qValue; "Negative log10 q-value"
 int peak; "Summit offset"
-uint originalScore; "Original narrowPeak score"
+int originalScore; "Original narrowPeak score"
 )
 """)
     peak_bed = staging / "peaks.bed"
     for sample in SAMPLES:
-        with (peak_dir / f"ATAC_{sample}.narrowPeak").open() as peaks, peak_bed.open("w") as bed:
+        source = peak_dir / f"ATAC_{sample}.narrowPeak"
+        if not source.is_file():
+            raise FileNotFoundError(
+                f"missing local narrowPeak input {source}; "
+                "rerun with --download-peaks to fetch it from BioStudies"
+            )
+        with source.open() as peaks, peak_bed.open("w") as bed:
             for line_number, line in enumerate(peaks, 1):
-                fields = line.rstrip("\r\n").split("\t")
+                text = line.rstrip("\r\n")
+                if not text.strip() or _is_header_line(text):
+                    continue
+                fields = text.split("\t")
                 if len(fields) != 10:
-                    raise ValueError(f"{peaks.name}:{line_number}: expected 10 narrowPeak fields")
-                # BED score is capped at 1000. Keep the original in its own field.
-                score = fields[4]
-                fields[4] = str(min(int(score), 1000))
-                bed.write("\t".join([*fields, score]) + "\n")
+                    raise ValueError(
+                        f"{source}:{line_number}: expected 10 narrowPeak "
+                        f"fields, found {len(fields)}"
+                    )
+                # BED score is capped at 1000. Keep the original integer in its
+                # own field so callers can recover values such as 1391.
+                score, original = parse_narrowpeak_score(
+                    fields[4], source, line_number
+                )
+                fields[4] = str(score)
+                bed.write("\t".join([*fields, str(original)]) + "\n")
         bigbed(peak_bed, staging / f"ATAC_{sample}.bb", chrom_sizes, "bed6+5", schema)
 
 
-def prepare(archive, output, fetch_peaks=False, zenodo=False, reference_only=False):
+def _sha256(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _file_record(path):
+    path = Path(path)
+    return {"size": path.stat().st_size, "sha256": _sha256(path)}
+
+
+def _record_matches(path, record):
+    if not isinstance(record, dict) or not path.is_file():
+        return False
+    try:
+        return (
+            path.stat().st_size == record.get("size")
+            and _sha256(path) == record.get("sha256")
+        )
+    except OSError:
+        return False
+
+
+def _identity_matches(recorded, expected):
+    if not isinstance(recorded, dict):
+        return False
+    # Paths are intentionally not compared: the same pinned Zenodo file or
+    # narrowPeak content may live at a different checkout/cache location.
+    keys = {"source", "filename", "md5", "size", "sha256"}
+    return all(recorded.get(key) == expected.get(key) for key in keys if key in expected)
+
+
+def _load_manifest(path):
+    try:
+        manifest = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    return manifest if isinstance(manifest, dict) else None
+
+
+def _write_manifest(path, manifest):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(
+        mode="w", dir=path.parent, prefix=".prepare-manifest.", delete=False
+    ) as handle:
+        temporary = Path(handle.name)
+        json.dump(manifest, handle, indent=2, sort_keys=True)
+        handle.write("\n")
+    temporary.chmod(0o644)
+    temporary.replace(path)
+
+
+def _expected_outputs(reference_only, zenodo):
+    names = {
+        "reference.fa.fai",
+        "chrom.sizes",
+        "genes.bb",
+        "exons.bb",
+        "features.json",
+    }
+    # The study site streams the FASTA from Zenodo in production; only the
+    # index and annotation assets are bundled. Local archive builds also keep a
+    # reference FASTA for the development server.
+    if not zenodo:
+        names.add("reference.fa")
+    if not reference_only:
+        names.update(f"ATAC_{sample}.bb" for sample in SAMPLES)
+    return names
+
+
+def _collect_inputs(archive, zenodo, reference_only):
+    """Return source identities for the manifest, or None when not verifiable.
+
+    Zenodo inputs are identified by the pinned MD5 checksums in the URL list, so
+    a cached build can be reused even when the local source cache is absent.
+    Local archives and peaks are hashed. Missing local peaks only make the
+    manifest non-verifiable; ``--download-peaks`` will fetch them.
+    """
+
+    if zenodo:
+        inputs = {
+            "fasta": {
+                "source": "zenodo",
+                "filename": ZENODO_FASTA[0],
+                "md5": ZENODO_FASTA[1],
+            },
+            "gff": {
+                "source": "zenodo",
+                "filename": ZENODO_GFF[0],
+                "md5": ZENODO_GFF[1],
+            },
+            "peaks": {},
+        }
+    else:
+        archive = Path(archive)
+        if not archive.is_file():
+            return None
+        identity = {
+            "source": "archive",
+            "path": str(archive),
+            "size": archive.stat().st_size,
+            "sha256": _sha256(archive),
+        }
+        inputs = {
+            "fasta": dict(identity),
+            "gff": dict(identity),
+            "peaks": {},
+        }
+
+    if reference_only:
+        return inputs
+
+    for sample in SAMPLES:
+        path = ATAC / f"ATAC_{sample}.narrowPeak"
+        if not path.is_file() or path.stat().st_size == 0:
+            # Missing peaks make the cached output unverifiable. The caller may
+            # download them (--download-peaks) and re-check before rebuilding.
+            return None
+        inputs["peaks"][sample] = {
+            "path": str(path),
+            "size": path.stat().st_size,
+            "sha256": _sha256(path),
+        }
+    return inputs
+
+
+def _manifest_matches(manifest, inputs, outputs, zenodo, output):
+    if not manifest:
+        return False
+    if manifest.get("version") != MANIFEST_VERSION:
+        return False
+    if manifest.get("script_version") != SCRIPT_VERSION:
+        return False
+    if bool(manifest.get("zenodo")) != bool(zenodo):
+        return False
+
+    recorded_inputs = manifest.get("inputs")
+    if not isinstance(recorded_inputs, dict):
+        return False
+    for role, expected in inputs.items():
+        if role == "peaks":
+            recorded_peaks = recorded_inputs.get("peaks")
+            if not isinstance(recorded_peaks, dict):
+                return False
+            for sample, expected_peak in expected.items():
+                if not _identity_matches(
+                    recorded_peaks.get(sample), expected_peak
+                ):
+                    return False
+        elif not _identity_matches(recorded_inputs.get(role), expected):
+            return False
+
+    recorded_outputs = manifest.get("outputs")
+    if not isinstance(recorded_outputs, dict):
+        return False
+    for name in outputs:
+        if not _record_matches(Path(output) / name, recorded_outputs.get(name)):
+            return False
+    return True
+
+
+def prepare(archive, output, fetch_peaks=False, zenodo=False, reference_only=False, force=False):
+    archive = Path(archive)
+    output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
+    manifest_path = output / ".prepare-manifest.json"
+    needed_outputs = _expected_outputs(reference_only, zenodo)
+    inputs = _collect_inputs(archive, zenodo, reference_only)
+
+    if not force and inputs is not None:
+        manifest = _load_manifest(manifest_path)
+        if _manifest_matches(manifest, inputs, needed_outputs, zenodo, output):
+            print(
+                "prepare_genome_browser: outputs are current "
+                f"(manifest {manifest_path}); use --force to rebuild",
+                flush=True,
+            )
+            return
+    elif not force and fetch_peaks and not reference_only:
+        # A cached build may be complete except for the narrowPeak inputs.
+        # Fetch just those files and re-check the manifest before paying for a
+        # reference extraction/reindex.
+        manifest = _load_manifest(manifest_path)
+        if manifest:
+            download_peaks(ATAC)
+            inputs = _collect_inputs(archive, zenodo, reference_only)
+            if inputs is not None and _manifest_matches(
+                manifest, inputs, needed_outputs, zenodo, output
+            ):
+                print(
+                    "prepare_genome_browser: outputs are current "
+                    f"(manifest {manifest_path}); downloaded missing peaks and "
+                    "skipped the rebuild (use --force to rebuild)",
+                    flush=True,
+                )
+                return
+
     with TemporaryDirectory(dir=output) as temp, ExitStack() as stack:
         staging = Path(temp)
         if zenodo:
@@ -162,9 +456,9 @@ def prepare(archive, output, fetch_peaks=False, zenodo=False, reference_only=Fal
                     shutil.copyfileobj(source, dest)
             member, = [name for name in genome.namelist() if name.endswith(".gff3")]
             annotation = stack.enter_context(genome.open(member))
-        peak_dir = staging if fetch_peaks else ATAC
+        peak_dir = ATAC
         if fetch_peaks:
-            download_peaks(peak_dir)
+            download_peaks(peak_dir, force=force)
 
         sizes = dict(line.split()[:2] for line in (staging / "reference.fa.fai").read_text().splitlines())
         chrom_sizes = staging / "chrom.sizes"
@@ -197,9 +491,40 @@ def prepare(archive, output, fetch_peaks=False, zenodo=False, reference_only=Fal
             prepare_peaks(staging, peak_dir, chrom_sizes)
 
         (staging / "features.json").write_text(json.dumps({"features": features}, separators=(",", ":")))
-        for asset in staging.iterdir():
-            if asset.suffix in {".fa", ".fai", ".sizes", ".bb", ".json"}:
-                asset.replace(output / asset.name)
+        for name in needed_outputs:
+            asset = staging / name
+            if not asset.is_file():
+                raise RuntimeError(
+                    f"prepare_genome_browser: expected output {name} was not produced"
+                )
+            asset.replace(output / name)
+
+    if inputs is None:
+        inputs = _collect_inputs(archive, zenodo, reference_only)
+    if inputs is None:
+        raise RuntimeError(
+            "prepare_genome_browser: cannot record source inputs in the manifest"
+        )
+    outputs = {
+        name: _file_record(output / name) for name in sorted(needed_outputs)
+    }
+    manifest = {
+        "version": MANIFEST_VERSION,
+        "script_version": SCRIPT_VERSION,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "zenodo": bool(zenodo),
+        "reference_only": bool(reference_only),
+        "download_peaks": bool(fetch_peaks),
+        "archive": None if zenodo else str(archive),
+        "inputs": inputs,
+        "outputs": outputs,
+    }
+    _write_manifest(manifest_path, manifest)
+    print(
+        f"prepare_genome_browser: prepared {len(outputs)} assets in {output} "
+        f"(manifest {manifest_path})",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":
@@ -207,8 +532,27 @@ if __name__ == "__main__":
     parser.add_argument("--archive", type=Path, default=ROOT / "genome.zip")
     parser.add_argument("--reference-only", action="store_true", help="Prepare the reference and annotation without ATAC inputs.")
     parser.add_argument("--zenodo", action="store_true", help="Use the public Zenodo FASTA and GFF3.")
-    parser.add_argument("--download-peaks", action="store_true", help="Fetch the eight narrowPeak inputs from BioStudies.")
+    parser.add_argument(
+        "--download-peaks",
+        action="store_true",
+        help=(
+            "Fetch the eight narrowPeak inputs from BioStudies into the "
+            "persistent .tools/reviewer/downloads/E-MTAB-17264 directory."
+        ),
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Rebuild even when the manifest says all inputs and outputs are current.",
+    )
     args = parser.parse_args()
     if args.reference_only and args.download_peaks:
         parser.error("--reference-only cannot be combined with --download-peaks")
-    prepare(args.archive, OUT, args.download_peaks, args.zenodo, args.reference_only)
+    prepare(
+        args.archive,
+        OUT,
+        args.download_peaks,
+        args.zenodo,
+        args.reference_only,
+        force=args.force,
+    )

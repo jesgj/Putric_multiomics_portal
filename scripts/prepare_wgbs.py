@@ -24,7 +24,9 @@ def convert(source, output, sizes):
             if not bed.readline().startswith("track type=\"bedGraph\""):
                 raise ValueError(f"{source.name}: missing MethylDackel bedGraph header")
             bigwig.addHeader(list(sizes.items()))
-            for chrom, lines in groupby(bed, key=lambda line: line.split("\t", 1)[0]):
+            for chrom, lines in groupby(
+                bed, key=lambda line: (line.split(None, 1) or [""])[0]
+            ):
                 if chrom == "lambda":
                     continue
                 rank = order.get(chrom, -1)
@@ -35,7 +37,13 @@ def convert(source, output, sizes):
                 while batch := list(islice(lines, 100_000)):
                     starts, ends, fractions = [], [], []
                     for line in batch:
-                        _, start, end, percent, _, _ = line.split()
+                        fields = line.split()
+                        if len(fields) < 6:
+                            raise ValueError(
+                                f"{source.name}: expected at least 6 columns, "
+                                f"found {len(fields)}"
+                            )
+                        _, start, end, percent, _, _ = fields[:6]
                         start, end, percent = int(start), int(end), int(percent)
                         if not (previous_end <= start < end <= sizes[chrom] and 0 <= percent <= 100):
                             raise ValueError(f"{source.name}: invalid interval or percentage at {chrom}:{start}-{end}")

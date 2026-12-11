@@ -11,7 +11,7 @@ from urllib.request import Request, urlopen
 import pyBigWig
 
 from index_wgbs import SOURCE, SOURCE_SIZES
-from prepare_condition_tracks import CONDITIONS, write_wgbs
+from prepare_condition_tracks import CONDITIONS, update_condition_manifest, write_wgbs
 from prepare_genome_browser import OUT
 from prepare_wgbs import INPUT, convert
 
@@ -57,9 +57,13 @@ def prepare(force):
                     jobs.append(pool.submit(convert, source, track, sizes))
             mean = OUT / f"WGBS_{condition}_mean_CpG.bw"
             if force or not cached_track(mean, [chrom_sizes, *sources], sizes):
-                jobs.append(pool.submit(write_wgbs, condition, sizes))
+                jobs.append(pool.submit(write_wgbs, condition, sizes, force=force))
+        records = {}
         for job in jobs:
-            job.result()
+            result = job.result()
+            if result:
+                records.update(result)
+    update_condition_manifest(records)
     print(f"WGBS cache ready: 15 BigWigs in {OUT} ({len(jobs)} regenerated)")
 
 

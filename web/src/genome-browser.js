@@ -22,10 +22,30 @@ import {
 } from "./feature-search.js";
 
 const baseUrl = import.meta.env.BASE_URL ?? "/";
+const localAssets = typeof __LOCAL_GENOME_ASSETS__ === "object" && __LOCAL_GENOME_ASSETS__
+  ? __LOCAL_GENOME_ASSETS__
+  : {};
 
 /** @param {string} path */
 function assetUrl(path) {
   return new URL(`${baseUrl}${path}`, document.baseURI).href;
+}
+
+/** @param {string} url */
+function withTrailingSlash(url) {
+  return url.endsWith("/") ? url : `${url}/`;
+}
+
+/**
+ * Map an RNA BigWig filename to the configured streaming base. A Zenodo-style
+ * file API needs the extra "/content" suffix; a plain mirror directory does not.
+ *
+ * @param {string} baseUrl
+ * @param {string} file
+ */
+function remoteRnaUrl(baseUrl, file) {
+  const base = withTrailingSlash(baseUrl);
+  return /\/files\/$/.test(base) ? `${base}${file}/content` : `${base}${file}`;
 }
 
 /** @param {string} selector */
@@ -45,6 +65,8 @@ const elements = {
   locusInput: must("#locus-input"),
   navigationMessage: must("#navigation-message"),
   chromosomeSelect: must("#chromosome-select"),
+  contigFilter: must("#contig-filter"),
+  contigFilterHint: must("#contig-filter-hint"),
   wholeGenomeButton: must("#whole-genome"),
   featureInput: must("#feature-query"),
   featureResults: must("#feature-results"),
@@ -68,19 +90,73 @@ function showNavigationMessage(text = "", invalidLocus = false) {
   elements.navigationMessage.hidden = !text;
 }
 
-/** @param {{order: string[], sizes: Map<string, number>}} chromSizes */
-function fillChromosomeSelect(chromSizes) {
-  elements.chromosomeSelect.replaceChildren();
-  elements.chromosomeSelect.append(new Option("Whole genome", "*"));
+let activeChromSizes;
+let currentContig = "*";
+let renderedContigs = new Set(["*", ""]);
+let contigFilterText = "";
+
+/**
+ * Rebuild the contig select, optionally limited by the filter input. The
+ * disabled "Multiple contigs" option represents a view that spans contigs and
+ * remains present in every rendering, including filtered ones.
+ *
+ * @param {string} selected
+ */
+function renderContigOptions(selected = currentContig) {
+  currentContig = selected;
+  const needle = contigFilterText.trim().toLowerCase();
+  const matches = needle
+    ? activeChromSizes.order.filter((contig) => contig.toLowerCase().includes(needle))
+    : activeChromSizes.order;
+  const options = [new Option("Whole genome", "*")];
   const multipleContigs = new Option("Multiple contigs", "");
   multipleContigs.disabled = true;
-  elements.chromosomeSelect.append(multipleContigs);
-  for (const contig of chromSizes.order) {
-    const size = chromSizes.sizes.get(contig);
-    elements.chromosomeSelect.append(
-      new Option(`${contig} (${size.toLocaleString("en")} bp)`, contig),
-    );
+  multipleContigs.selected = selected === "";
+  multipleContigs.title = "The current view spans more than one contig";
+  options.push(multipleContigs);
+
+  // Keep the current contig visible even when it does not match the filter.
+  const extra = selected && selected !== "*" && !matches.includes(selected) ? [selected] : [];
+  for (const contig of [...extra, ...matches]) {
+    const size = activeChromSizes.sizes.get(contig);
+    options.push(new Option(`${contig} (${size.toLocaleString("en")} bp)`, contig));
   }
+
+  elements.chromosomeSelect.replaceChildren(...options);
+  elements.chromosomeSelect.value = selected;
+  renderedContigs = new Set(["*", "", ...extra, ...matches]);
+
+  const total = activeChromSizes.order.length;
+  if (!needle) {
+    elements.contigFilterHint.textContent = `${total.toLocaleString("en")} contigs.`;
+  } else if (matches.length) {
+    elements.contigFilterHint.textContent =
+      `${matches.length.toLocaleString("en")} of ${total.toLocaleString("en")} contigs match “${contigFilterText.trim()}”.`;
+  } else {
+    elements.contigFilterHint.textContent = `No contigs match “${contigFilterText.trim()}”.`;
+  }
+}
+
+/** @param {{order: string[], sizes: Map<string, number>}} chromSizes */
+function fillChromosomeSelect(chromSizes) {
+  activeChromSizes = chromSizes;
+  elements.contigFilter.placeholder = `Filter ${chromSizes.order.length.toLocaleString("en")} contigs`;
+  renderContigOptions("*");
+}
+
+/** @param {string} contig */
+function selectContig(contig) {
+  if (
+    contig === currentContig &&
+    (contig === "" || renderedContigs.has(contig))
+  ) {
+    if (elements.chromosomeSelect.value !== contig) {
+      elements.chromosomeSelect.value = contig;
+    }
+    return;
+  }
+  currentContig = contig;
+  renderContigOptions(contig);
 }
 
 function bindAtacScale(api) {
@@ -122,33 +198,57 @@ function bindAtacScale(api) {
 
 async function main() {
   const query = new URLSearchParams(location.search);
-  const study = (import.meta.env.DEV || import.meta.env.MODE === "study") && !query.has("demo");
-  const atac = study && (!import.meta.env.DEV || __LOCAL_GENOME_ASSETS__.atac);
-  const wgbs = study;
+  const isDev = import.meta.env.DEV;
+  const study = (isDev || import.meta.env.MODE === "study") && !query.has("demo");
   const replicates = query.has("replicates");
   const perTrackAtac = query.get("atacScale") === "per-track";
   const requestedRna = query.has("rna") ? query.getAll("rna") : rnaStructures;
   const selectedRna = rnaStructures.filter((structure) => requestedRna.includes(structure));
   const requestedAnnotations = query.getAll("annotation");
   const selectedAnnotations = studyAnnotations.filter(({ id }) =>
-    requestedAnnotations.includes(id) && (id !== "repeats" || __LOCAL_GENOME_ASSETS__.repeatIndex),
+    requestedAnnotations.includes(id) && (id !== "repeats" || localAssets.repeatIndex),
   ).map(({ id }) => id);
-  const directory = study ? (import.meta.env.DEV ? "__local/genome" : "genome") : "demo/genome";
-  const hostedAtac = study && !import.meta.env.DEV;
-  const customAtacUrl = import.meta.env.VITE_ATAC_BASE_URL;
+  const directory = study ? (isDev ? "__local/genome" : "genome") : "demo/genome";
+
+  const customAtacUrl = import.meta.env.VITE_ATAC_BASE_URL || "";
   const atacUrl = customAtacUrl || bioStudiesAtacUrl;
+  // A custom mirror is streamed in development just like the production
+  // BioStudies source. Local files are used only when no mirror is configured.
+  const streamAtac = study && (Boolean(customAtacUrl) || !isDev);
+  // `atac` is the aggregate local flag. The more specific flags let a local
+  // replicate set work even when condition-mean files were not generated.
+  const localAtacReplicates =
+    localAssets.atac === true || localAssets.atacReplicates === true;
+  const localAtacMeans =
+    localAssets.atac === true || localAssets.atacMeans === true;
+  // Condition mode needs mean/shared outputs; replicate mode needs the eight
+  // replicate BigWigs. A partial local set may support only one mode.
+  const localAtacForMode = replicates ? localAtacReplicates : localAtacMeans;
+  const atacAvailable = study && (streamAtac || localAtacForMode);
+  const atac = atacAvailable && query.get("atac") !== "0";
+  const meanAtacFromReplicates = streamAtac || !localAtacMeans;
+  const wgbs = study && query.get("wgbs") !== "0";
+  // RNA BigWigs are bundled with the site because Zenodo throttles the many
+  // concurrent range requests. An optional mirror can override the local copy.
+  const rnaBaseUrl = import.meta.env.VITE_RNA_BASE_URL || "";
+
   const trackUrl = (file) => {
-    if (study && file === "reference.fa" && (!import.meta.env.DEV || !__LOCAL_GENOME_ASSETS__.fasta)) {
+    if (study && file === "reference.fa" && (!isDev || !localAssets.fasta)) {
       return import.meta.env.VITE_REFERENCE_FASTA_URL || zenodoFastaUrl;
     }
-    if (hostedAtac && file.startsWith("ATAC_") && file.endsWith(".bw")) {
-      return new URL(file, atacUrl.replace(/\/?$/, "/")).href;
+    if (study && file.startsWith("RNAseq_") && file.endsWith(".bw")) {
+      return rnaBaseUrl
+        ? remoteRnaUrl(rnaBaseUrl, file)
+        : assetUrl(`${directory}/${file}`);
+    }
+    if (study && streamAtac && file.startsWith("ATAC_") && file.endsWith(".bw")) {
+      return new URL(file, withTrailingSlash(atacUrl)).href;
     }
     return assetUrl(`${directory}/${file}`);
   };
   must("#genome-data-sources").hidden = !study;
   const spec = study ? studyGenomeSpec(trackUrl, replicates, perTrackAtac, selectedRna, {
-    atac, wgbs, selectedAnnotations, meanAtacFromReplicates: hostedAtac && !customAtacUrl,
+    atac, wgbs, selectedAnnotations, meanAtacFromReplicates,
   }) : trackUrl("spec.json");
   const example = study ? "mikado.scaffold_1G17 or SPG7" : "GENE_A or peak_1";
   const label = study ? "Physalia utriculus · Dec23" : "Synthetic demo";
@@ -160,9 +260,9 @@ async function main() {
   const atacScaleDescription = perTrackAtac ? "an independent RPGC scale for each track" : "a shared RPGC scale";
   must("#track-key").textContent = study ? [
     atac && `Blue shows ${replicates ? "" : "mean "}ATAC signal on ${atacScaleDescription}, and mint shows ${replicates ? "called" : "shared"} peaks.`,
-    `Gold and pink show ${replicates ? "" : "mean "}forward and reverse RNA-seq coverage (CPM).`,
+    selectedRna.length && `Gold and pink show ${replicates ? "" : "mean "}forward and reverse RNA-seq coverage (CPM) on a shared y scale across RNA tracks.`,
     wgbs && (replicates ? "Lavender shows CpG methylation (0–1)." : "Lavender shows mean methylation at CpGs measured in both replicates (0–1)."),
-  ].filter(Boolean).join(" ") : "The demo shows synthetic gene models, called peaks, and DNA methylation signal.";
+  ].filter(Boolean).join(" ") || "No signal tracks are selected." : "The demo shows synthetic gene models, called peaks, and DNA methylation signal.";
   must("#gene-start-key").hidden = !study;
   elements.locusInput.placeholder = study ? studyLocus : "chr1:1-500";
   elements.featureInput.placeholder = study ? "SPG7" : "GENE_A";
@@ -174,12 +274,29 @@ async function main() {
   const rnaForm = must("#rna-track-form");
   const rnaOptions = must("#rna-structures");
   const annotationOptions = must("#optional-annotations");
+  const visibilityOptions = must("#track-visibility");
   const rnaZoomHint = must("#rna-zoom-hint");
   const repeatZoomHint = must("#repeat-zoom-hint");
   const wgbsZoomHint = must("#wgbs-zoom-hint");
   if (study) {
     must("#track-mode").hidden = false;
     (replicates ? replicateLink : conditionLink).setAttribute("aria-current", "page");
+    for (const [name, title, visible, available] of [
+      ["atac", "ATAC-seq", atac, atacAvailable],
+      ["wgbs", "WGBS", wgbs, study],
+    ]) {
+      if (!available) continue;
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.name = name;
+      checkbox.value = "1";
+      checkbox.checked = visible;
+      checkbox.disabled = true;
+      const label = document.createElement("label");
+      label.append(checkbox, title);
+      visibilityOptions.append(label);
+    }
+    visibilityOptions.hidden = visibilityOptions.querySelector("label") === null;
     for (const structure of rnaStructures) {
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
@@ -198,7 +315,7 @@ async function main() {
       checkbox.value = id;
       checkbox.checked = selectedAnnotations.includes(id);
       checkbox.disabled = true;
-      const available = id !== "repeats" || __LOCAL_GENOME_ASSETS__.repeatIndex;
+      const available = id !== "repeats" || localAssets.repeatIndex === true;
       if (!available) checkbox.dataset.unavailable = "";
       const label = document.createElement("label");
       label.append(checkbox, available ? title : `${title} (index unavailable)`);
@@ -209,7 +326,9 @@ async function main() {
 
   setStatus("Loading genome tracks…");
 
-  const [api, chromSizes, features] = await Promise.all([
+  // The feature index can be large. Start the browser with the embed and
+  // chrom.sizes only, then load search in the background.
+  const [api, chromSizes] = await Promise.all([
     embed(elements.container, spec, {
       wheelBehavior: "cooperative",
       onError(error) {
@@ -220,7 +339,6 @@ async function main() {
       },
     }),
     loadChromSizes(trackUrl("chrom.sizes")),
-    loadFeatureIndex(trackUrl(study ? "features.json" : "search/features.json")),
   ]);
 
   const scale = api.getScaleResolutionByName("locus");
@@ -280,7 +398,7 @@ async function main() {
     rnaZoomHint.hidden = !study || !selectedRna.length || end - start <= rnaWindowLimit;
     repeatZoomHint.hidden = !selectedAnnotations.includes("repeats") || end - start <= repeatWindowLimit;
     wgbsZoomHint.hidden = !wgbs || end - start <= wgbsWindowLimit;
-    elements.chromosomeSelect.value = contig;
+    selectContig(contig);
 
     const locus = contig === "*" ? "*" : formatDomain(domain, chromSizes);
     if (updateFocusedInput || document.activeElement !== elements.locusInput) {
@@ -288,6 +406,8 @@ async function main() {
     }
     if (study) {
       const tracks = new URLSearchParams({ locus });
+      if (query.get("atac") === "0") tracks.set("atac", "0");
+      if (query.get("wgbs") === "0") tracks.set("wgbs", "0");
       if (perTrackAtac) tracks.set("atacScale", "per-track");
       for (const structure of selectedRna) tracks.append("rna", structure);
       if (!selectedRna.length) tracks.set("rna", "");
@@ -339,9 +459,32 @@ async function main() {
     }
   });
 
+  elements.contigFilter.addEventListener("input", () => {
+    contigFilterText = elements.contigFilter.value;
+    renderContigOptions(currentContig);
+    if (elements.chromosomeSelect.value) {
+      showNavigationMessage();
+    }
+  });
+
+  elements.contigFilter.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !elements.contigFilter.value) return;
+    event.preventDefault();
+    elements.contigFilter.value = "";
+    contigFilterText = "";
+    renderContigOptions(currentContig);
+  });
+
   elements.chromosomeSelect.addEventListener("change", async () => {
+    const value = elements.chromosomeSelect.value;
+    if (!value) {
+      // The disabled "Multiple contigs" option can only be selected
+      // programmatically; it represents a partial multi-contig viewport.
+      showNavigationMessage("This view spans multiple contigs. Choose a contig to jump to one.");
+      return;
+    }
     try {
-      const target = parseLocus(elements.chromosomeSelect.value, chromSizes);
+      const target = parseLocus(value, chromSizes);
       await navigate(target);
     } catch (error) {
       showNavigationMessage(error?.message ?? String(error));
@@ -356,22 +499,51 @@ async function main() {
     }
   });
 
-  createFeatureSearch({
-    features,
-    input: elements.featureInput,
-    results: elements.featureResults,
-    hint: elements.featureHint,
-    announcement: must("#feature-announcement"),
-    defaultHint: `Try ${example}.`,
-    onSelect: async (feature) => {
-      try {
-        await navigate(locusForFeature(feature, chromSizes));
-        elements.container.focus();
-      } catch (error) {
-        showNavigationMessage(error?.message ?? String(error));
-      }
-    },
-  });
+  const featureAnnouncement = must("#feature-announcement");
+  let features = [];
+  let featureSearchState = "loading";
+
+  function initializeFeatureSearch() {
+    createFeatureSearch({
+      features,
+      input: elements.featureInput,
+      results: elements.featureResults,
+      hint: elements.featureHint,
+      announcement: featureAnnouncement,
+      defaultHint: `Try ${example}.`,
+      onSelect: async (feature) => {
+        try {
+          await navigate(locusForFeature(feature, chromSizes));
+          elements.container.focus();
+        } catch (error) {
+          showNavigationMessage(error?.message ?? String(error));
+        }
+      },
+    });
+    elements.featureInput.disabled = false;
+    featureAnnouncement.textContent = "Feature search ready.";
+    updateTrackStatus();
+  }
+
+  async function loadFeatureSearch() {
+    elements.featureHint.hidden = false;
+    elements.featureHint.textContent = "Loading feature index…";
+    try {
+      features = await loadFeatureIndex(trackUrl(study ? "features.json" : "search/features.json"));
+      featureSearchState = "ready";
+      initializeFeatureSearch();
+    } catch (error) {
+      featureSearchState = "error";
+      console.error(error);
+      elements.featureInput.disabled = true;
+      elements.featureHint.hidden = false;
+      elements.featureHint.textContent =
+        "Feature search is unavailable. Locus and contig navigation still work.";
+      featureAnnouncement.textContent =
+        "The feature search index could not be loaded. Locus and contig navigation remain available.";
+      updateTrackStatus();
+    }
+  }
 
   if (study && query.has("locus")) {
     try {
@@ -389,7 +561,16 @@ async function main() {
     const formData = new FormData(rnaForm);
     const selection = formData.getAll("rna");
     const annotations = formData.getAll("annotation");
-    if (selection.join() === selectedRna.join() && annotations.join() === selectedAnnotations.join()) {
+    const atacChecked = formData.has("atac");
+    const wgbsChecked = formData.has("wgbs");
+    const visibilityChanged =
+      (atacAvailable && atacChecked !== atac) ||
+      (study && wgbsChecked !== wgbs);
+    if (
+      !visibilityChanged &&
+      selection.join() === selectedRna.join() &&
+      annotations.join() === selectedAnnotations.join()
+    ) {
       return;
     }
     const next = new URLSearchParams((replicates ? replicateLink : conditionLink).search);
@@ -398,10 +579,27 @@ async function main() {
     if (!selection.length) next.set("rna", "");
     next.delete("annotation");
     for (const id of annotations) next.append("annotation", id);
+    if (atacAvailable) {
+      if (atacChecked) next.delete("atac");
+      else next.set("atac", "0");
+    }
+    if (study) {
+      if (wgbsChecked) next.delete("wgbs");
+      else next.set("wgbs", "0");
+    }
     location.search = next.toString();
   });
 
-  const readyMessage = `${chromSizes.order.length.toLocaleString("en")} contigs, ${features.length.toLocaleString("en")} searchable features.`;
+  function readyMessage() {
+    const contigs = `${chromSizes.order.length.toLocaleString("en")} contigs`;
+    if (featureSearchState === "ready") {
+      return `${contigs}, ${features.length.toLocaleString("en")} searchable features.`;
+    }
+    if (featureSearchState === "error") {
+      return `${contigs}. Feature search unavailable.`;
+    }
+    return `${contigs}. Feature search is loading…`;
+  }
   function updateTrackStatus() {
     const sources = api.dataLoading.getSnapshot();
     const loading = sources.filter(({ status }) => status === "loading");
@@ -415,7 +613,7 @@ async function main() {
     } else if (loading.length) {
       setStatus("Loading visible tracks…");
     } else {
-      setStatus(`Ready. ${readyMessage}`, "ok");
+      setStatus(`Ready. ${readyMessage()}`, "ok");
     }
   }
 
@@ -427,14 +625,24 @@ async function main() {
     api,
     scale,
     chromSizes,
-    features,
+    get features() {
+      return features;
+    },
   };
-  document.querySelectorAll(".browser-toolbar :disabled, #feature-query:disabled, #rna-track-form :disabled:not([data-unavailable])")
-    .forEach((control) => { control.disabled = false; });
+  // Enable only form controls. Options (such as the disabled "Multiple
+  // contigs" entry) and the feature input (pending its index) stay untouched.
+  document.querySelectorAll(`
+    #locus-form :is(input, button):disabled,
+    .select-form :is(input, select, button):disabled,
+    #rna-track-form :is(input, button):disabled:not([data-unavailable])
+  `).forEach((control) => { control.disabled = false; });
   must(".annotation-jump").hidden = false;
   must("#genome-zoom-help").hidden = false;
   navigation.hidden = false;
   document.documentElement.dataset.genomeBrowser = "ready";
+
+  // Search is optional for browsing: never let its failure reject main().
+  void loadFeatureSearch();
 
   window.addEventListener(
     "pagehide",

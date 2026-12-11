@@ -13,6 +13,17 @@ const atacDir = entry("../.tools/reviewer/downloads/E-MTAB-17264/");
 const rnaDir = entry("../data/rnaseq/");
 const repeatIndex = entry(repeatIndexFile);
 const hasRepeatIndex = existsSync(repeatIndex);
+const localRnaFiles = rnaFiles.filter((name) => existsSync(rnaDir + name));
+const localAtacReplicates = studySamples.every(
+  (sample) =>
+    existsSync(`${genomeDir}ATAC_${sample}.bb`) &&
+    existsSync(`${atacDir}ATAC_${sample}.bw`),
+);
+const localAtacMeans = atacConditions.every(
+  (condition) =>
+    existsSync(`${genomeDir}ATAC_${condition}_mean.bw`) &&
+    existsSync(`${genomeDir}ATAC_${condition}_shared.bb`),
+);
 const genomeFiles = new Map([
   ...["reference.fa", "reference.fa.fai", "chrom.sizes", "features.json", "genes.bb", "exons.bb"]
     .map((name) => [name, genomeDir + name]),
@@ -26,8 +37,11 @@ const genomeFiles = new Map([
   ]).map((name) => [name, genomeDir + name]),
   ...wgbsIndexFiles.map((name) => [name, entry(name)]),
   ...(hasRepeatIndex ? [[repeatIndexFile, repeatIndex]] : []),
+  // RNA BigWigs travel with the site. Zenodo throttles the many concurrent
+  // range requests the browser makes, so the 20 files are copied into Pages.
   ...rnaFiles.map((name) => [name, rnaDir + name]),
 ]);
+const hasHic = existsSync(hicFile);
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, entry("."), "VITE_");
@@ -41,9 +55,17 @@ export default defineConfig(({ mode }) => {
     define: {
       __LOCAL_GENOME_ASSETS__: JSON.stringify({
         fasta: existsSync(genomeFiles.get("reference.fa")),
-        atac: [...genomeFiles].filter(([name]) => name.startsWith("ATAC_")).every(([, path]) => existsSync(path)),
+        atac:
+          [...genomeFiles]
+            .filter(([name]) => name.startsWith("ATAC_"))
+            .every(([, path]) => existsSync(path)),
+        atacReplicates: localAtacReplicates,
+        atacMeans: localAtacMeans,
         repeatIndex: hasRepeatIndex,
+        rna: localRnaFiles.length === rnaFiles.length,
+        hic: hasHic,
       }),
+      __LOCAL_HIC__: JSON.stringify(hasHic),
     },
     server: {
       fs: {
@@ -60,6 +82,12 @@ export default defineConfig(({ mode }) => {
         }
         if (atacUrl && !/^https:\/\//.test(atacUrl)) {
           throw new Error("VITE_ATAC_BASE_URL must be an HTTPS directory URL.");
+        }
+        if (env.VITE_RNA_BASE_URL && !/^https:\/\//.test(env.VITE_RNA_BASE_URL)) {
+          throw new Error("VITE_RNA_BASE_URL must be an HTTPS directory URL.");
+        }
+        if (env.VITE_WGBS_BASE_URL && !/^https:\/\//.test(env.VITE_WGBS_BASE_URL)) {
+          throw new Error("VITE_WGBS_BASE_URL must be an HTTPS directory URL.");
         }
         for (const [name, path] of studyFiles) {
           const file = await stat(path).catch(() => undefined);

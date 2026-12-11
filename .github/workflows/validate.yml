@@ -1,0 +1,59 @@
+name: Validate
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/**"
+      - "pixi.toml"
+      - "pixi.lock"
+      - "data/rnaseq/**"
+      - "scripts/**"
+      - "tests/**"
+      - "web/**"
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/**"
+      - "pixi.toml"
+      - "pixi.lock"
+      - "data/rnaseq/**"
+      - "scripts/**"
+      - "tests/**"
+      - "web/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify tracked RNA BigWigs
+        run: python scripts/prepare_rnaseq.py --local-only
+      - name: Install web dependencies
+        run: npm ci
+        working-directory: web
+      - name: Run web tests
+        run: npm test
+        working-directory: web
+      - name: Run Python tests
+        run: python -m unittest discover -s tests -p "test_*.py" -v
+      - name: Build demo site
+        run: npm run build
+        working-directory: web

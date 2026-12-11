@@ -20,6 +20,9 @@
           <a class="viewer-link" id="replicate-tracks" href="?replicates">Replicates</a>
         </nav>
         <form class="rna-track-form" id="rna-track-form" hidden>
+          <fieldset id="track-visibility" hidden>
+            <legend>Signal tracks</legend>
+          </fieldset>
           <fieldset id="rna-structures">
             <legend>RNA-seq structures</legend>
           </fieldset>
@@ -64,6 +67,20 @@
               <select id="chromosome-select" disabled></select>
               <button id="whole-genome" type="button" disabled>Whole genome</button>
             </div>
+            <label class="contig-filter-label" for="contig-filter">Filter contigs</label>
+            <input
+              disabled
+              id="contig-filter"
+              type="search"
+              placeholder="Filter contigs"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              aria-controls="chromosome-select"
+              aria-describedby="contig-filter-hint"
+            >
+            <p id="contig-filter-hint" class="hint" aria-live="polite"></p>
           </div>
           <a class="viewer-link annotation-jump" href="#feature-query" hidden>Search annotation</a>
         </div>

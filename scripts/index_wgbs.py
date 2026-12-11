@@ -57,7 +57,13 @@ def index_calls(path, size, genome, contigs):
         for line in handle:
             byte_start = offset
             offset += len(line)
-            chrom, start, end, percent, methylated, unmethylated = line.split(b'\t')
+            fields = line.split(b'\t')
+            if len(fields) < 6:
+                raise ValueError(
+                    f'{path.name}: expected at least 6 columns at byte '
+                    f'{byte_start}, found {len(fields)}'
+                )
+            chrom, start, end, percent, methylated, unmethylated = fields[:6]
             if chrom == b'lambda':
                 continue
             if chrom != last_chrom:
@@ -134,12 +140,15 @@ def index_condition(condition, sizes, genome):
 def verify_sample(sample, entry, expected_size, origin):
     start, digest = entry['probe']
     end = start + PROBE_BYTES - 1
-    request = Request(SOURCE + filename(sample), headers={
-        'Range': f'bytes={start}-{end}', 'Origin': origin, 'Accept-Encoding': 'identity',
-    })
-    for attempt in range(5):
+    for attempt in range(8):
+        request = Request(SOURCE + filename(sample), headers={
+            'Range': f'bytes={start}-{end}',
+            'Origin': origin,
+            'Accept-Encoding': 'identity',
+            'User-Agent': 'multiomics-atlas-index-check/1.0',
+        })
         try:
-            with urlopen(request, timeout=15) as response:
+            with urlopen(request, timeout=20) as response:
                 if (
                     response.status != 206
                     or response.headers.get('Content-Range') != f'bytes {start}-{end}/{expected_size}'
@@ -151,15 +160,44 @@ def verify_sample(sample, entry, expected_size, origin):
             print(f'{sample}: HTTP 206, CORS and SHA-256 verified', flush=True)
             return
         except OSError as error:
-            if attempt == 4:
+            if attempt == 7:
                 raise RuntimeError(f'{sample}: could not reach BioStudies to verify its index') from error
-            sleep(1 + attempt)
+            # EBI occasionally refuses bursts of short range requests. Back off
+            # with a small bounded delay and retry the same probe.
+            sleep(min(15, 1 + attempt * 2))
+
+
+def index_is_current(condition, sizes):
+    """Return True when an existing v1 index has the expected sample sizes."""
+
+    path = OUTPUT / f'{condition}.json'
+    if not path.is_file():
+        return False
+    try:
+        index = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return False
+    if not isinstance(index, dict) or index.get('version') != 1:
+        return False
+    samples = index.get('samples')
+    if not isinstance(samples, dict):
+        return False
+    for number, size in enumerate(sizes, 1):
+        entry = samples.get(f'{condition}_{number}')
+        if not isinstance(entry, dict) or entry.get('size') != size:
+            return False
+    return True
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check-remote', action='store_true', help='Verify tracked indexes against BioStudies')
     parser.add_argument('--origin', default='https://jesgj.github.io', help='Pages origin for the CORS check')
+    parser.add_argument(
+        '--force',
+        action='store_true',
+        help='Rebuild indexes even when the existing v1 indexes and sample sizes match.',
+    )
     args = parser.parse_args()
     if args.check_remote:
         with ThreadPoolExecutor(max_workers=4) as pool:
@@ -175,11 +213,36 @@ def main():
                 job.result()
         return
 
+    if args.force:
+        pending = list(SOURCE_SIZES)
+    else:
+        pending = []
+        for condition, sizes in SOURCE_SIZES.items():
+            if index_is_current(condition, sizes):
+                print(
+                    f'{condition}.json: current (version 1, sample sizes match); '
+                    'skipping rebuild',
+                    flush=True,
+                )
+            else:
+                pending.append(condition)
+    if not pending:
+        print(
+            f'index_wgbs: all {len(SOURCE_SIZES)} indexes are current; '
+            'skipping rebuild (use --force to rebuild)',
+            flush=True,
+        )
+        return
+
     genome = {name: (rank, int(size)) for rank, (name, size) in
               enumerate(map(str.split, CHROM_SIZES.read_text().splitlines()))}
     OUTPUT.mkdir(exist_ok=True)
+    print(f'index_wgbs: building {len(pending)} of {len(SOURCE_SIZES)} indexes', flush=True)
     with ProcessPoolExecutor(max_workers=4) as pool:
-        jobs = [pool.submit(index_condition, condition, sizes, genome) for condition, sizes in SOURCE_SIZES.items()]
+        jobs = [
+            pool.submit(index_condition, condition, SOURCE_SIZES[condition], genome)
+            for condition in pending
+        ]
         for job in jobs:
             job.result()
 

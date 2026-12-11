@@ -5,6 +5,16 @@
 **Document status:** Proposed technical design; not yet implemented or validated against project data  
 **Date:** 27 November 2026
 
+> **Implementation status note (11 December 2026):** This document is retained as
+> the design rationale and release-gate plan; it is not a current status report.
+> The portal, GenomeSpy browser, Juicebox.js Hi-C viewer, and ShinyCell2 viewer
+> are now implemented, and the study accessions, track sources, and hosting
+> details differ in places from the provisional values below. See
+> [documentation/development-status.md](documentation/development-status.md) for
+> the current state and [web/README.md](web/README.md) for build and deployment
+> instructions. Do not treat the proposed accessions, placeholders, or unchecked
+> release-gate boxes in this plan as evidence that a feature is still pending.
+
 ## 1. Executive summary
 
 Develop a public, study-specific multi-omics portal providing interactive access to bulk RNA-seq, ATAC-seq, candidate proximal promoters, candidate distal enhancers and gonodendron single-nucleus expression data. The portal will respond directly to the reviewer’s request for a reusable, searchable scientific resource rather than merely a collection of downloadable sequencing files.

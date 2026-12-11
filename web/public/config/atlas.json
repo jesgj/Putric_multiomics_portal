@@ -1,14 +1,14 @@
 {
   "release": null,
-  "assemblyId": null,
-  "genomeSpec": "genome/spec.json",
-  "featureIndex": "search/manifest.json",
-  "trackManifest": "data/track-manifest.tsv",
+  "assemblyId": "Dec23",
   "hicMapUrl": "https://ftp.ebi.ac.uk/pub/databases/biostudies/E-MTAB-/439/E-MTAB-17439/Files/HiC_GD.hic",
   "singleNucleusAppUrl": "https://01a233bd-19ae-65a0-7b61-055e6ab784db.share.connect.posit.cloud/",
-  "enaAccession": null,
   "arrayExpressAccessions": {
-    "hi-c": "E-MTAB-17439"
+    "atac-seq": "E-MTAB-17264",
+    "wgbs": "E-MTAB-17267",
+    "hi-c": "E-MTAB-17439",
+    "single-nucleus-rna-seq": "E-MTAB-17263",
+    "bulk-rna-seq": "E-MTAB-17262"
   },
   "releaseDoi": null
 }

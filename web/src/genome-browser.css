@@ -58,6 +58,10 @@
   padding: 0.5rem;
 }
 
+.rna-track-form fieldset[hidden] {
+  display: none;
+}
+
 .rna-track-form label {
   display: inline-flex;
   align-items: center;
@@ -96,6 +100,14 @@
 .input-row {
   display: flex;
   gap: 0.55rem;
+}
+
+.select-form .contig-filter-label {
+  margin-top: 0.55rem;
+}
+
+.select-form #contig-filter-hint {
+  margin-top: 0.3rem;
 }
 
 .genome-page :is(.browser-toolbar, .sidebar, .atac-scale) :is(input, select, button) {

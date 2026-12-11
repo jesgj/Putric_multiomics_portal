@@ -5,8 +5,14 @@ const status = document.querySelector("#hic-status");
 const announcement = document.querySelector("#hic-announcement");
 const container = document.querySelector("#hic-viewer");
 const siteBase = new URL(import.meta.env.BASE_URL, document.baseURI);
+const localAssets = typeof __LOCAL_GENOME_ASSETS__ === "object" && __LOCAL_GENOME_ASSETS__
+  ? __LOCAL_GENOME_ASSETS__
+  : {};
 
 const retry = document.querySelector("#hic-retry");
+const labelledButtons = new WeakSet();
+const wiredMenus = new WeakSet();
+const observedLocks = new WeakSet();
 
 function labelControls(root) {
   const labels = {
@@ -36,6 +42,8 @@ function labelControls(root) {
     control.setAttribute("role", "button");
     control.setAttribute("aria-label", label);
     control.tabIndex = 0;
+    if (labelledButtons.has(control)) continue;
+    labelledButtons.add(control);
     control.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
       event.preventDefault();
@@ -52,26 +60,32 @@ function labelControls(root) {
   const opener = root.querySelector(".hic-navbar-container .fa-bars");
   const closer = root.querySelector(".hic-menu .fa-times");
   if (menu && opener && closer) {
-    opener.setAttribute("aria-expanded", "false");
-    opener.addEventListener("click", () => {
-      const open = menu.style.display !== "none";
-      opener.setAttribute("aria-expanded", String(open));
-      if (open) closer.focus();
-    });
-    closer.addEventListener("click", () => {
+    if (!wiredMenus.has(opener)) {
+      wiredMenus.add(opener);
       opener.setAttribute("aria-expanded", "false");
-      opener.focus();
-    });
-    menu.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") closer.click();
-    });
+      opener.addEventListener("click", () => {
+        const open = menu.style.display !== "none";
+        opener.setAttribute("aria-expanded", String(open));
+        if (open) closer.focus();
+      });
+      closer.addEventListener("click", () => {
+        opener.setAttribute("aria-expanded", "false");
+        opener.focus();
+      });
+      menu.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") closer.click();
+      });
+    }
   }
 
   const lock = root.querySelector("#hic-resolution-label-container");
   const icon = lock?.querySelector("#hic-resolution-lock");
   if (!icon) return;
   const syncLock = () => lock.setAttribute("aria-pressed", String(icon.classList.contains("fa-lock")));
-  new MutationObserver(syncLock).observe(icon, { attributes: true, attributeFilter: ["class"] });
+  if (!observedLocks.has(lock)) {
+    observedLocks.add(lock);
+    new MutationObserver(syncLock).observe(icon, { attributes: true, attributeFilter: ["class"] });
+  }
   syncLock();
 }
 
@@ -95,6 +109,8 @@ async function loadStudyMap() {
     labelControls(container);
     const { url, name } = source;
     await browser.loadHicFileOrThrow({ url, name });
+    // Juicebox rebuilds parts of its UI while loading the map.
+    labelControls(container);
     status.textContent = "";
     announcement.textContent = "Hi-C map ready.";
   } catch (error) {
@@ -117,7 +133,14 @@ async function getStudyMap() {
     link.textContent = `ArrayExpress · ${accession}`;
     link.hidden = false;
   }
-  const source = hicMapUrl || (import.meta.env.DEV && "__local/HiC_GD.hic");
+  // In development, prefer the local study matrix when the Vite build
+  // reports that it is available. Production always uses the configured URL.
+  const localHic =
+    localAssets.hic === true ||
+    (typeof __LOCAL_HIC__ !== "undefined" && __LOCAL_HIC__ === true);
+  const source = import.meta.env.DEV && localHic
+    ? "__local/HiC_GD.hic"
+    : hicMapUrl;
   return source && { url: new URL(source, siteBase).href, name: "Gonodendron contact map" };
 }
 

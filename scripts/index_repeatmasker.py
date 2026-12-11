@@ -57,10 +57,48 @@ def index_bed(path, sizes, expected_md5):
     return {"version": 1, "size": offset, "contigs": contigs}
 
 
+def source_md5(path):
+    digest = md5()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def index_is_current(output, source):
+    if not output.is_file() or output.stat().st_size == 0:
+        return False
+    if source_md5(source) != EXPECTED_MD5:
+        return False
+    try:
+        index = json.loads(output.read_text())
+    except (OSError, ValueError):
+        return False
+    return (
+        isinstance(index, dict)
+        and index.get("version") == 1
+        and index.get("size") == source.stat().st_size
+        and isinstance(index.get("contigs"), dict)
+        and bool(index["contigs"])
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bed", type=Path, help="Unmodified Physalia_utriculus.repeatmasker.kimura.bed from Zenodo")
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Rebuild even when the source MD5 matches the published file and the output index is valid.",
+    )
     args = parser.parse_args()
+    if not args.force and index_is_current(OUTPUT, args.bed):
+        print(
+            f"{OUTPUT}: current (source MD5 matches the published file and the "
+            "output is nonempty); skipping rebuild (use --force to rebuild)",
+            flush=True,
+        )
+        return
     sizes = {chrom: int(size) for chrom, size in map(str.split, (OUT / "chrom.sizes").read_text().splitlines())}
     index = index_bed(args.bed, sizes, EXPECTED_MD5)
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)

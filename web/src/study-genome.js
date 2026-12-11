@@ -5,7 +5,10 @@ export const wgbsSamples = [...studySamples, "PN_1", "PN_2"];
 export const bioStudiesAtacUrl = "https://ftp.ebi.ac.uk/pub/databases/biostudies/E-MTAB-/264/E-MTAB-17264/Files/";
 const bioStudiesWgbsUrl = "https://ftp.ebi.ac.uk/pub/databases/biostudies/E-MTAB-/267/E-MTAB-17267/Files/";
 export const wgbsWindowLimit = 1_000_000;
-export const wgbsBedGraphUrl = (sample) => `${bioStudiesWgbsUrl}WGBS_${sample}_CpG.bedGraph`;
+const environment = import.meta.env ?? {};
+const withTrailingSlash = (url) => url.endsWith("/") ? url : `${url}/`;
+export const wgbsBedGraphUrl = (sample) =>
+  `${withTrailingSlash(environment.VITE_WGBS_BASE_URL || bioStudiesWgbsUrl)}WGBS_${sample}_CpG.bedGraph`;
 export const wgbsIndexFiles = wgbsConditions.map((condition) => `wgbs-index/${condition}.json`);
 export const studyLocus = "scaffold_1:250000-500000";
 export const rnaStructures = ["DGZ", "GD", "GZ", "PN", "TE"];
@@ -248,8 +251,24 @@ export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, sele
           ];
         }),
       }] : []),
-      ...rnaStructures.filter((structure) => selectedRna.includes(structure))
-        .flatMap((structure) => rnaTracks(assetUrl, structure, replicates)),
+      ...(() => {
+        const tracks = rnaStructures
+          .filter((structure) => selectedRna.includes(structure))
+          .flatMap((structure) => rnaTracks(assetUrl, structure, replicates));
+        if (!tracks.length) return [];
+        return [{
+          name: "rna",
+          title: "RNA-seq coverage (shared CPM scale)",
+          spacing: 7,
+          // A shared y scale is required for valid comparisons across
+          // structures and strands. x remains the shared locus scale.
+          resolve: {
+            scale: { x: "shared", y: "shared" },
+            axis: { x: "shared", y: "shared" },
+          },
+          vconcat: tracks,
+        }];
+      })(),
       ...(wgbs ? wgbsTracks : []).map((sample, index) => {
         const { label, replicate } = trackLabel(sample);
         return {

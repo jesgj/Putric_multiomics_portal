@@ -3,6 +3,18 @@
  */
 
 const DEFAULT_LIMIT = 8;
+const RANK_COUNT = 6;
+const INPUT_DEBOUNCE_MS = 120;
+const chromCollator = new Intl.Collator(undefined, { numeric: true });
+const idCollator = new Intl.Collator();
+
+/**
+ * Lower-cased search fields are computed once per feature object. A WeakMap
+ * keeps the cached fields out of the public feature shape.
+ *
+ * @type {WeakMap<Feature, {id: string, name: string, type: string, chrom: string}>}
+ */
+const searchFields = new WeakMap();
 
 /**
  * @typedef {{
@@ -17,7 +29,28 @@ const DEFAULT_LIMIT = 8;
  * }} Feature
  */
 
+/** @param {Feature} feature */
+function fieldsFor(feature) {
+  let fields = searchFields.get(feature);
+  if (!fields) {
+    const id = typeof feature.id === "string" ? feature.id : String(feature.id ?? "");
+    const name = typeof feature.name === "string" ? feature.name : id;
+    const type = typeof feature.type === "string" ? feature.type : "feature";
+    const chrom = typeof feature.chrom === "string" ? feature.chrom : String(feature.chrom ?? "");
+    fields = {
+      id: id.toLowerCase(),
+      name: name.toLowerCase(),
+      type: type.toLowerCase(),
+      chrom: chrom.toLowerCase(),
+    };
+    searchFields.set(feature, fields);
+  }
+  return fields;
+}
+
 /**
+ * Load and validate the browser’s feature index.
+ *
  * @param {string} url
  * @returns {Promise<Feature[]>}
  */
@@ -32,7 +65,7 @@ export async function loadFeatureIndex(url) {
     throw new Error("Feature index does not contain a features array.");
   }
 
-  return payload.features.map((feature, index) => {
+  const features = payload.features.map((feature, index) => {
     const label = `Feature index entry ${index + 1}`;
     if (
       !feature ||
@@ -52,6 +85,11 @@ export async function loadFeatureIndex(url) {
       type: typeof feature.type === "string" ? feature.type : "feature",
     };
   });
+
+  // Precompute the lower-cased fields before the search UI is enabled.
+  for (const feature of features) fieldsFor(feature);
+
+  return features;
 }
 
 /**
@@ -63,7 +101,49 @@ export function formatFeatureLocation(feature) {
 }
 
 /**
+ * Compare features within a rank bucket, matching the previous sort order.
+ *
+ * @param {Feature} a
+ * @param {Feature} b
+ */
+function compareFeatures(a, b) {
+  return (
+    chromCollator.compare(a.chrom, b.chrom) ||
+    a.start - b.start ||
+    idCollator.compare(a.id, b.id)
+  );
+}
+
+/**
+ * Insert into a bounded, sorted bucket. Only enough entries for the requested
+ * result limit are retained, so a broad query never sorts the whole index.
+ *
+ * @param {{feature: Feature}[]} bucket
+ * @param {Feature} feature
+ * @param {number} limit
+ */
+function insertRanked(bucket, feature, limit) {
+  const last = bucket.at(-1);
+  if (bucket.length >= limit && last && compareFeatures(feature, last.feature) >= 0) {
+    return;
+  }
+
+  let low = 0;
+  let high = bucket.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (compareFeatures(bucket[middle].feature, feature) < 0) low = middle + 1;
+    else high = middle;
+  }
+  bucket.splice(low, 0, { feature });
+  if (bucket.length > limit) bucket.pop();
+}
+
+/**
  * Rank features by exact identifier, prefix, and substring matches.
+ *
+ * Matches are collected into bounded rank buckets and only the selected
+ * results are ordered, so typing does not sort the full index on every input.
  *
  * @param {Feature[]} features
  * @param {string} query
@@ -76,43 +156,45 @@ export function searchFeatures(features, query, limit = DEFAULT_LIMIT) {
     return [];
   }
 
-  const ranked = [];
+  const maximum = Number.isFinite(limit)
+    ? Math.max(0, Math.trunc(limit))
+    : DEFAULT_LIMIT;
+  if (maximum === 0) {
+    return [];
+  }
+
+  const buckets = Array.from({ length: RANK_COUNT }, () => []);
   for (const feature of features) {
-    const id = feature.id.toLowerCase();
-    const name = feature.name.toLowerCase();
-    const type = feature.type.toLowerCase();
+    const fields = fieldsFor(feature);
 
     let rank = Number.POSITIVE_INFINITY;
-    if (id === needle) {
+    if (fields.id === needle) {
       rank = 0;
-    } else if (name === needle) {
+    } else if (fields.name === needle) {
       rank = 1;
-    } else if (id.startsWith(needle)) {
+    } else if (fields.id.startsWith(needle)) {
       rank = 2;
-    } else if (name.startsWith(needle)) {
+    } else if (fields.name.startsWith(needle)) {
       rank = 3;
-    } else if (id.includes(needle) || name.includes(needle)) {
+    } else if (fields.id.includes(needle) || fields.name.includes(needle)) {
       rank = 4;
-    } else if (type.includes(needle) || feature.chrom.toLowerCase().includes(needle)) {
+    } else if (fields.type.includes(needle) || fields.chrom.includes(needle)) {
       rank = 5;
     }
 
     if (rank !== Number.POSITIVE_INFINITY) {
-      ranked.push({ feature, rank });
+      insertRanked(buckets[rank], feature, maximum);
     }
   }
 
-  ranked.sort(
-    (a, b) =>
-      a.rank - b.rank ||
-      a.feature.chrom.localeCompare(b.feature.chrom, undefined, {
-        numeric: true,
-      }) ||
-      a.feature.start - b.feature.start ||
-      a.feature.id.localeCompare(b.feature.id),
-  );
-
-  return ranked.slice(0, limit).map(({ feature }) => feature);
+  const result = [];
+  for (const bucket of buckets) {
+    for (const { feature } of bucket) {
+      result.push(feature);
+      if (result.length >= maximum) return result;
+    }
+  }
+  return result;
 }
 
 /**
@@ -139,6 +221,7 @@ export function createFeatureSearch({
 }) {
   let currentMatches = [];
   let announcementTimer;
+  let renderTimer;
 
   function showHint(text) {
     hint.hidden = false;
@@ -147,6 +230,7 @@ export function createFeatureSearch({
   }
 
   function render() {
+    clearTimeout(renderTimer);
     clearTimeout(announcementTimer);
     if (announcement) announcement.textContent = "";
     const query = input.value.trim();
@@ -204,13 +288,18 @@ export function createFeatureSearch({
     }
   }
 
-  input.addEventListener("input", render);
+  function scheduleRender() {
+    clearTimeout(renderTimer);
+    renderTimer = setTimeout(render, INPUT_DEBOUNCE_MS);
+  }
+
+  input.addEventListener("input", scheduleRender);
   input.form?.addEventListener("submit", (event) => {
     event.preventDefault();
+    clearTimeout(renderTimer);
+    render();
     if (currentMatches.length > 0) {
       void onSelect(currentMatches[0]);
-    } else {
-      render();
     }
   });
 
