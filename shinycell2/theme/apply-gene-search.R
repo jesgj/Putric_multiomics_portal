@@ -1,3 +1,29 @@
+# Security audit: bound visitor-supplied pairwise comparisons in scVioBox.
+# stat_compare_means runs one statistical test per surviving pair, the raw
+# value has no size bound, and duplicate pairs are not deduplicated, so cap
+# the value, the parsed lines, and the deduplicated pair count.
+bound_vio_box_pairs <- function(functions) {
+    lines <- readLines(functions, warn = FALSE)
+    vio_if <- which(trimws(lines) == 'if(inpstp1 != "none"){')
+    stopifnot(length(vio_if) == 1L)
+    tokenize <- vio_if + 1L
+    stopifnot(grepl("compList = strsplit(gsub(", lines[tokenize], fixed = TRUE))
+    filtered <- which(trimws(lines) == "compList = compList[!sapply(compList, is.null)]")
+    stopifnot(length(filtered) == 1L, filtered > tokenize, filtered - tokenize <= 6L)
+    lines <- append(lines, c(
+        '    if(length(inpstp2) != 1L || is.na(inpstp2)){inpstp2 = ""}',
+        '    if(nchar(inpstp2) > 2000L){inpstp2 = substr(inpstp2, 1L, 2000L)}'
+    ), after = vio_if)
+    tokenize <- tokenize + 2L
+    lines <- append(lines, '    compList = head(compList, 100L)', after = tokenize)
+    filtered <- filtered + 3L
+    lines <- append(lines, c(
+        '    compList = unique(compList)',
+        '    if(length(compList) > 25L){compList = head(compList, 25L)}'
+    ), after = filtered)
+    writeLines(lines, functions)
+}
+
 apply_gene_search <- function(output, features) {
     gene_index <- readRDS(file.path(output, "gonodendrongene.rds"))$RNA
     ids <- names(gene_index)
@@ -52,6 +78,7 @@ apply_gene_search <- function(output, features) {
     stopifnot(length(start) == 1L, trimws(lines[start + 5L]) == "}")
     lines <- c(head(lines, start - 1L), 'scGeneList <- resolve_gene_list', tail(lines, -(start + 5L)))
     writeLines(lines, functions)
+    bound_vio_box_pairs(functions)
 
     ui <- file.path(output, "ui.R")
     lines <- readLines(ui, warn = FALSE)

@@ -9,8 +9,14 @@ gene_choices <- function(ids) {
 
 resolve_gene_list <- function(input, gene_index) {
     ids <- names(gene_index)
+    # Bound the work before any parsing: the value is client-controlled and
+    # may be arbitrarily large, while the 50-gene policy is only enforced
+    # after resolution. A policy-compliant list fits well within both caps.
+    input <- if (is.null(input)) "" else as.character(input)[[1L]]
+    if (is.na(input)) input <- ""
+    input <- substr(input, 1L, 2000L)
     tokens <- unique(trimws(unlist(strsplit(input, "[,;\n]"))))
-    tokens <- tokens[nzchar(tokens)]
+    tokens <- head(tokens[nzchar(tokens)], 500L)
     resolved <- tokens
     names_only <- !tokens %in% ids
     hits <- gene_ids_by_name[tolower(tokens[names_only])]

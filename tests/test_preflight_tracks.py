@@ -466,5 +466,61 @@ class CliTests(TempFileMixin):
         self.assertIn("duplicate contig", result.stderr)
 
 
+class InputBoundTests(TempFileMixin):
+    """Preflight reads files supplied by data authors: bound the read."""
+
+    def test_no_newline_gzip_bomb_is_rejected(self) -> None:
+        # ~6 MB decompressed on one line: a no-newline gzip bomb must raise
+        # before it is buffered whole.
+        payload = b"chr1\t100\t200\t0.5" * 700_000
+        path = self.write_bytes(
+            "bomb.bedGraph.gz", gzip.compress(payload)
+        )
+        with self.assertRaises(preflight_tracks.PreflightInputError) as ctx:
+            preflight_tracks.preflight(path, "wgbs-bedgraph")
+        self.assertIn("line limit", str(ctx.exception))
+
+    def test_oversized_plain_line_is_rejected(self) -> None:
+        path = self.write_bytes(
+            "long.bedGraph", b"chr1\t100\t200\t0.5" * 700_000 + b"\n"
+        )
+        with self.assertRaises(preflight_tracks.PreflightInputError) as ctx:
+            preflight_tracks.preflight(path, "wgbs-bedgraph")
+        self.assertIn("line limit", str(ctx.exception))
+
+    def test_contig_flood_is_rejected(self) -> None:
+        lines = [
+            f"c{index}\t100\t200\t0.5" for index in range(100_001)
+        ]
+        path = self.write_text("flood.bedGraph", "\n".join(lines) + "\n")
+        with self.assertRaises(preflight_tracks.PreflightInputError) as ctx:
+            preflight_tracks.preflight(path, "wgbs-bedgraph")
+        self.assertIn("distinct contigs", str(ctx.exception))
+
+    def test_control_characters_are_escaped_in_text_report(self) -> None:
+        path = self.write_text(
+            "escape.bedGraph",
+            "chr1\t100\t200\t0.5\n"
+            "\x1b]0;title\x07chrX\t1\t2\t0.9\n",
+        )
+        report = preflight_tracks.preflight(path, "wgbs-bedgraph")
+        text = preflight_tracks.format_report(report)
+        self.assertNotIn("\x1b", text)
+        self.assertNotIn("\x07", text)
+        self.assertIn("\\x1b]0;title\\x07chrX", text)
+
+    def test_safe_name_keeps_printable_names(self) -> None:
+        self.assertEqual(preflight_tracks._safe_name("chr1"), "chr1")
+        self.assertEqual(preflight_tracks._safe_name("KZ559549.1"), "KZ559549.1")
+        self.assertEqual(
+            preflight_tracks._safe_name("a\x1b]0;p\x07b"),
+            "a\\x1b]0;p\\x07b",
+        )
+        self.assertEqual(
+            preflight_tracks._safe_name("a\x7fb\x85c"),
+            "a\\x7fb\\x85c",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

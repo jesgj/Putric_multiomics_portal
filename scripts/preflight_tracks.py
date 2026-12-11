@@ -71,6 +71,15 @@ _DECIMAL_RE = re.compile(
     r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?\Z"
 )
 
+# Input size bounds. Preflight reads files supplied by data authors, so the
+# read is bounded: a no-newline gzip bomb must not be buffered whole, a file
+# must not carry millions of distinct contigs, and decompressed text must not
+# expand without limit. A legitimate bedGraph line is far below the line limit,
+# and a genome-scale track file is far below the total budget.
+_MAX_LINE_CHARS = 4_000_000
+_MAX_TOTAL_CHARS = 16_000_000_000
+_MAX_CONTIGS = 100_000
+
 
 class PreflightInputError(Exception):
     """An input file could not be read or parsed well enough to preflight."""
@@ -206,9 +215,34 @@ def _open_text(path: Path):
 
 
 def _iter_raw_lines(path: Path) -> Iterator[tuple[int, str]]:
+    """Yield (line_no, line) with bounded memory use.
+
+    ``readline`` takes a size limit, so a line without newlines (a gzip bomb,
+    for example) raises before it can be buffered whole.
+    """
+
     try:
         with _open_text(path) as handle:
-            for line_no, line in enumerate(handle, 1):
+            total_chars = 0
+            line_no = 0
+            while True:
+                line = handle.readline(_MAX_LINE_CHARS + 1)
+                if not line:
+                    break
+                line_no += 1
+                if len(line) > _MAX_LINE_CHARS:
+                    raise PreflightInputError(
+                        f"{path}: line {line_no} exceeds the "
+                        f"{_MAX_LINE_CHARS} character line limit; "
+                        "refusing to buffer it"
+                    )
+                total_chars += len(line)
+                if total_chars > _MAX_TOTAL_CHARS:
+                    raise PreflightInputError(
+                        f"{path}: decompressed text exceeds the "
+                        f"{_MAX_TOTAL_CHARS} character input budget; "
+                        "refusing to continue"
+                    )
                 yield line_no, line
     except (OSError, EOFError) as exc:
         raise PreflightInputError(f"cannot read {path}: {exc}") from exc
@@ -229,6 +263,22 @@ def _shorten(text: str, limit: int = 40) -> str:
     if len(text) > limit:
         return text[:limit] + "..."
     return text
+
+
+def _safe_name(name: str) -> str:
+    """Escape control characters before echoing a data-supplied name.
+
+    Contig names come from the supplied files. The issue messages show them
+    with repr(); the plain text tables must not echo an escape sequence raw.
+    Printable ASCII and characters above the C1 range pass through unchanged.
+    """
+
+    return "".join(
+        char
+        if " " <= char <= "~" or char > "\x9f"
+        else f"\\x{ord(char):02x}"
+        for char in name
+    )
 
 
 def _parse_uint(
@@ -465,6 +515,11 @@ def _record_interval(
     chrom, start, end = interval
     stats = report.contigs.get(chrom)
     if stats is None:
+        if len(report.contigs) >= _MAX_CONTIGS:
+            raise PreflightInputError(
+                f"{report.input_path}: line {line}: more than {_MAX_CONTIGS} "
+                "distinct contigs; refusing to track more"
+            )
         stats = ContigStats(name=chrom, first_line=line)
         report.contigs[chrom] = stats
 
@@ -943,8 +998,9 @@ def format_report(report: PreflightReport, max_contigs: int = 25) -> str:
         lines.append("contigs (first-seen order):")
         all_stats = list(report.contigs.values())
         shown = all_stats if max_contigs <= 0 else all_stats[:max_contigs]
+        display_names = [_safe_name(stats.name) for stats in shown]
         name_width = max(
-            len("contig"), *(len(stats.name) for stats in shown)
+            len("contig"), *(len(name) for name in display_names)
         )
         has_sizes = report.chrom_sizes is not None
         header = (
@@ -954,11 +1010,11 @@ def format_report(report: PreflightReport, max_contigs: int = 25) -> str:
         if has_sizes:
             header += f"  {'supplied size':>14}"
         lines.append(header)
-        for stats in shown:
+        for stats, display_name in zip(shown, display_names):
             min_start = stats.min_start if stats.min_start is not None else "-"
             max_end = stats.max_end if stats.max_end is not None else "-"
             row = (
-                f"  {stats.name:<{name_width}}  {stats.records:>8}  "
+                f"  {display_name:<{name_width}}  {stats.records:>8}  "
                 f"{str(min_start):>10}  {str(max_end):>12}"
             )
             if has_sizes:
@@ -974,7 +1030,7 @@ def format_report(report: PreflightReport, max_contigs: int = 25) -> str:
 
     if report.unused_chrom_sizes_contigs:
         names = report.unused_chrom_sizes_contigs
-        preview = ", ".join(names[:10])
+        preview = ", ".join(_safe_name(name) for name in names[:10])
         if len(names) > 10:
             preview += f", ... ({len(names)} total)"
         lines.append("")
