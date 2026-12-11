@@ -30,14 +30,6 @@ async function loadAtlasConfig() {
 
   if (config.hicMapUrl) showHicLink();
 
-  for (const link of document.querySelectorAll("[data-arrayexpress]")) {
-    const accession = config.arrayExpressAccessions?.[link.dataset.arrayexpress];
-    if (!/^E-MTAB-\d+$/.test(accession)) continue;
-    link.href = `https://www.ebi.ac.uk/biostudies/arrayexpress/studies/${accession}`;
-    link.textContent = `ArrayExpress · ${accession}`;
-    link.hidden = false;
-  }
-
   if (config.singleNucleusAppUrl) {
     const url = new URL(config.singleNucleusAppUrl, document.baseURI);
     if (url.protocol === "https:" || url.protocol === "http:") {

@@ -109,7 +109,14 @@ async function loadStudyMap() {
 async function getStudyMap() {
   const response = await fetch(new URL("config/atlas.json", siteBase));
   if (!response.ok) throw new Error(`Atlas configuration returned HTTP ${response.status}`);
-  const { hicMapUrl } = await response.json();
+  const { hicMapUrl, arrayExpressAccessions } = await response.json();
+  const accession = arrayExpressAccessions?.["hi-c"];
+  if (/^E-MTAB-\d+$/.test(accession)) {
+    const link = document.querySelector("#hic-archive-link");
+    link.href = `https://www.ebi.ac.uk/biostudies/arrayexpress/studies/${accession}`;
+    link.textContent = `ArrayExpress · ${accession}`;
+    link.hidden = false;
+  }
   const source = hicMapUrl || (import.meta.env.DEV && "__local/HiC_GD.hic");
   return source && { url: new URL(source, siteBase).href, name: "Gonodendron contact map" };
 }

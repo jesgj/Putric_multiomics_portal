@@ -328,8 +328,9 @@ button.viewer-link {
   cursor: pointer;
 }
 
-.atlas-home .archive-link {
-  margin-top: 0.6rem;
+.hic-page .archive-link:not([hidden]) {
+  display: inline-block;
+  margin-top: 0.9rem;
   color: #d3e9f3;
   font-size: 0.85rem;
 }
