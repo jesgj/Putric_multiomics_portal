@@ -3,7 +3,7 @@ import "./portal.css";
 import "./genome-browser.css";
 import {
   bioStudiesAtacUrl, repeatWindowLimit, rnaStructures, rnaWindowLimit, studyAnnotations, studyGenomeSpec, studyLocus,
-  trackLabel, wgbsBedGraphUrl, wgbsSamples, wgbsWindowLimit, zenodoFastaUrl,
+  wgbsWindowLimit, zenodoFastaUrl,
 } from "./study-genome.js";
 import "./mean-bigwig.js";
 import "./wgbs-bedgraph.js";
@@ -146,20 +146,7 @@ async function main() {
     }
     return assetUrl(`${directory}/${file}`);
   };
-  if (wgbs) {
-    const select = must("#wgbs-download-file");
-    const download = must("#wgbs-download-link");
-    for (const sample of wgbsSamples) {
-      const { label, replicate } = trackLabel(sample);
-      select.add(new Option(`${label} · replicate ${replicate}`, sample));
-    }
-    function updateDownload() {
-      download.href = wgbsBedGraphUrl(select.value);
-    }
-    select.addEventListener("change", updateDownload);
-    updateDownload();
-    must("#wgbs-download").hidden = false;
-  }
+  must("#genome-data-sources").hidden = !study;
   const spec = study ? studyGenomeSpec(trackUrl, replicates, perTrackAtac, selectedRna, {
     atac, wgbs, selectedAnnotations, meanAtacFromReplicates: hostedAtac && !customAtacUrl,
   }) : trackUrl("spec.json");

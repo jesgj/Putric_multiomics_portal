@@ -34,7 +34,7 @@ For GitHub Pages, the browser streams the eight ATAC-seq replicate BigWigs direc
 
 ### WGBS in GenomeSpy
 
-Pages publishes five JSON indexes, one for each pair of replicates. At spans up to 1 Mb, GenomeSpy reads the necessary byte ranges directly from the ten original [BioStudies E-MTAB-17267 bedGraphs](https://www.ebi.ac.uk/biostudies/arrayexpress/studies/E-MTAB-17267). The **WGBS replicate** selector links to those originals for download.
+Pages publishes five JSON indexes, one for each pair of replicates. At spans up to 1 Mb, GenomeSpy reads the necessary byte ranges directly from the ten original [BioStudies E-MTAB-17267 bedGraphs](https://www.ebi.ac.uk/biostudies/arrayexpress/studies/E-MTAB-17267). **Data sources** in the sidebar links to the BioStudies records and the Zenodo deposit.
 
 At spans above 1 Mb, including **Whole genome**, GenomeSpy uses the mean CpG methylation in 1 Mb bins from the indexes. Bins reset at each contig and the tooltip shows the number of measured CpGs contributing to each value. The condition overview uses only shared CpGs, just like the detail view. Wide views use the JSON indexes alone.
 

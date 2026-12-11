@@ -98,14 +98,6 @@
   gap: 0.55rem;
 }
 
-.wgbs-download {
-  margin-top: 1rem;
-}
-
-.wgbs-download .viewer-link {
-  margin-top: 0.55rem;
-}
-
 .genome-page :is(.browser-toolbar, .sidebar, .atac-scale) :is(input, select, button) {
   font: inherit;
 }
@@ -318,15 +310,34 @@
   font-size: 0.8rem;
 }
 
-.genome-page .legend-card {
+.genome-page :is(.legend-card, .data-sources) {
   margin-top: 1rem;
   padding: 0.85rem 0 0;
   border-top: 1px solid var(--panel-border);
 }
 
-.legend-card h3 {
+:is(.legend-card, .data-sources) h3 {
   margin: 0;
   font-size: 0.88rem;
+}
+
+.data-sources ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.55rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.83rem;
+  line-height: 1.4;
+}
+
+.data-sources a {
+  color: var(--accent-text);
+  text-underline-offset: 0.18em;
+}
+
+.data-sources a:hover {
+  color: var(--foreground);
 }
 
 .genome-page .annotation-jump:not([hidden]) {
