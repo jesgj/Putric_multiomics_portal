@@ -1,6 +1,7 @@
 import IntervalUrlSource from "@genome-spy/core/data/sources/lazy/intervalUrlSource.js";
 import { registerLazyDataSource } from "@genome-spy/core/data/sources/lazy/lazyDataSourceRegistry.js";
 import { wgbsBedGraphUrl, wgbsWindowLimit } from "./study-genome.js";
+import { fetchTextRange } from "./fetch-text-range.js";
 
 // Each index block starts and ends on a line boundary. Its genomic and byte
 // coordinates are both half-open.
@@ -15,47 +16,6 @@ function findBlocks(blocks, start, end) {
   const first = low;
   while (low < blocks.length && blocks[low][0] < end) low++;
   return low > first ? [blocks[first][2], blocks[low - 1][3]] : undefined;
-}
-
-async function fetchBedGraph(sample, { size }, start, end, signal) {
-  const range = `bytes=${start}-${end - 1}`;
-  const contentRange = `bytes ${start}-${end - 1}/${size}`;
-  const expectedLength = end - start;
-  for (let attempt = 1; ; attempt++) {
-    const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(15000)]);
-    let body;
-    try {
-      const response = await fetch(wgbsBedGraphUrl(sample), {
-        headers: { Range: range }, credentials: "omit", signal: requestSignal,
-      });
-      if (response.status !== 206) {
-        await response.body?.cancel();
-        if (response.status === 429 || response.status >= 500) {
-          throw new TypeError(`BioStudies returned HTTP ${response.status}`);
-        }
-        throw new Error(`expected HTTP 206, received ${response.status}`);
-      }
-      const actualRange = response.headers.get("Content-Range");
-      const actualLength = response.headers.get("Content-Length");
-      if ((actualRange && actualRange !== contentRange) || (actualLength && Number(actualLength) !== expectedLength)) {
-        await response.body?.cancel();
-        throw new Error("BioStudies returned an unexpected byte range");
-      }
-      body = await response.arrayBuffer();
-    } catch (error) {
-      signal.throwIfAborted();
-      if (attempt < 3 && (error instanceof TypeError || error.name === "TimeoutError")) {
-        await new Promise((resolve) => setTimeout(resolve, 400 * attempt));
-        signal.throwIfAborted();
-        continue;
-      }
-      throw new Error(`WGBS ${sample}: ${error.message}`, { cause: error });
-    }
-    if (body.byteLength !== expectedLength) {
-      throw new Error(`WGBS ${sample}: byte count differs from the index`);
-    }
-    return new TextDecoder().decode(body);
-  }
 }
 
 export async function readWgbsRegion(sample, entry, intervals, signal) {
@@ -74,7 +34,7 @@ export async function readWgbsRegion(sample, entry, intervals, signal) {
   if (!ranges.length) return records;
   // The byte index follows Dec23 contig order. One request covers all selected
   // blocks, including the case where the viewport straddles a contig boundary.
-  const text = await fetchBedGraph(sample, entry, ranges[0][0], ranges.at(-1)[1], signal);
+  const text = await fetchTextRange(wgbsBedGraphUrl(sample), `WGBS ${sample}`, entry.size, ranges[0][0], ranges.at(-1)[1], signal);
   for (const line of text.trimEnd().split("\n")) {
     const [chrom, rawStart, rawEnd, percent, methylated, unmethylated] = line.split("\t");
     const interval = byChrom.get(chrom);

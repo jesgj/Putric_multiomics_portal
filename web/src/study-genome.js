@@ -15,6 +15,36 @@ export const rnaFiles = rnaStructures.flatMap((structure) =>
 export const rnaWindowLimit = 5_000_000;
 const zenodoFiles = "https://zenodo.org/api/records/25089258/files";
 export const zenodoFastaUrl = `${zenodoFiles}/Physalia_utriculus.genome.v1.0.fasta/content`;
+export const repeatIndexFile = "annotation-index/repeatmasker.json";
+export const repeatWindowLimit = 1_000_000;
+export const studyAnnotations = [
+  { id: "promoters", title: "Promoter-proximal ATAC peaks", color: "#f6b6a8", file: "Physalia_utriculus.ATAC.promoter_proximal.bed" },
+  { id: "distal", title: "Distal ATAC peaks", color: "#edce83", file: "Physalia_utriculus.ATAC.distal_elements.bed" },
+  { id: "repeats", title: "RepeatMasker repeats", color: "#9ad0ba", file: "Physalia_utriculus.repeatmasker.kimura.bed" },
+];
+
+function studyAnnotationTrack(assetUrl, { id, title, color, file }) {
+  const url = `${zenodoFiles}/${file}/content`;
+  return {
+    name: `annotation_${id}`,
+    title,
+    height: 15,
+    data: { lazy: { type: "remoteBed", url, ...(id === "repeats" && { indexUrl: assetUrl(repeatIndexFile) }) } },
+    mark: { type: "rect", color, minWidth: 1 },
+    encoding: {
+      ...locusEncoding("chromStart", "chromEnd"),
+      y: { value: 0.2 },
+      y2: { value: 0.8 },
+      tooltip: [
+        { field: "name", title: "Annotation" },
+        ...(id === "repeats" ? [{ field: "kimura", title: "Kimura divergence", format: ".2f" }] : []),
+        { field: "chrom", title: "Contig" },
+        { field: "chromStart", title: "Start (0-based)", format: ",d" },
+        { field: "chromEnd", title: "End", format: ",d" },
+      ],
+    },
+  };
+}
 
 function rnaTracks(assetUrl, structure, replicates) {
   return [["fwd", "forward", "#eab978"], ["rev", "reverse", "#f0a8c0"]].flatMap(([strand, label, color]) => {
@@ -50,7 +80,7 @@ function locusEncoding(start, end) {
   };
 }
 
-export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, selectedRna = [], { atac = true, wgbs = true, meanAtacFromReplicates = false } = {}) {
+export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, selectedRna = [], { atac = true, wgbs = true, meanAtacFromReplicates = false, selectedAnnotations = [] } = {}) {
   const atacTracks = replicates ? studySamples : atacConditions;
   const wgbsTracks = replicates ? wgbsSamples : wgbsConditions;
   const bedEncoding = locusEncoding("chromStart", "chromEnd");
@@ -144,6 +174,8 @@ export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, sele
           annotation("exons", "#d2e9f1", 14),
         ],
       },
+      ...studyAnnotations.filter(({ id }) => selectedAnnotations.includes(id))
+        .map((track) => studyAnnotationTrack(assetUrl, track)),
       ...(atac ? [{
         name: "atac",
         spacing: 7,

@@ -59,6 +59,10 @@ All structures are selected by default. Change the **RNA-seq structures** select
 
 RNA-seq coverage loads at spans of up to 5 Mb. Zooming out pauses the RNA-seq requests while keeping the selected structures.
 
+Under **Optional annotations**, select promoter-proximal consensus ATAC peaks, distal consensus ATAC peaks, or RepeatMasker repeats, then select **Apply**. The first two tracks read the published BEDs directly from [Zenodo 25089258](https://zenodo.org/records/25089258). Their tooltips retain the original peak identifier, distance to the nearest primary TSS, and structure support from the BED name field.
+
+RepeatMasker loads byte ranges from the original Zenodo BED at spans of up to 1 Mb. Its tooltip includes the repeat annotation and Kimura divergence. To regenerate its byte index, download the original `Physalia_utriculus.repeatmasker.kimura.bed` and run `python3 scripts/index_repeatmasker.py /path/to/Physalia_utriculus.repeatmasker.kimura.bed` after preparing Dec23 `chrom.sizes`. The script verifies the published checksum and coordinates. Restart the Vite development server if it was already running. The study build bundles the resulting JSON index when present.
+
 Select **Open Hi-C viewer** on the portal to navigate to `/hic/` and load the study matrix. In development Vite serves byte ranges from the local study copy.
 
 For GitHub Pages, set `hicMapUrl` in `public/config/atlas.json` to the approved HTTPS URL for the matrix. The host must respond to byte-range requests with HTTP 206 and allow requests from the Pages origin via CORS. Leave the matrix outside the Pages build. The site requests it only on the Hi-C viewer page.

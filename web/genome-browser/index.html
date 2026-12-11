@@ -23,6 +23,9 @@
           <fieldset id="rna-structures">
             <legend>RNA-seq structures</legend>
           </fieldset>
+          <fieldset id="optional-annotations">
+            <legend>Optional annotations</legend>
+          </fieldset>
           <button type="submit" class="viewer-link" disabled>Apply</button>
         </form>
       </header>
@@ -85,6 +88,7 @@
               <p class="hint">RNA-seq coverage is available at 5 Mb or closer.</p>
               <button type="button" class="viewer-link" id="zoom-to-rna">Zoom to RNA-seq</button>
             </div>
+            <p id="repeat-zoom-hint" class="hint" hidden>RepeatMasker annotations are available at 1 Mb or closer.</p>
             <div class="atac-scale" id="atac-scale" hidden>
               <span id="atac-range"></span>
               <button type="button" class="viewer-link" id="atac-scale-toggle">Fix scale</button>

@@ -3,7 +3,7 @@ import { copyFile, mkdir, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv, normalizePath, searchForWorkspaceRoot } from "vite";
-import { atacConditions, rnaFiles, studySamples, wgbsIndexFiles } from "./src/study-genome.js";
+import { atacConditions, repeatIndexFile, rnaFiles, studySamples, wgbsIndexFiles } from "./src/study-genome.js";
 
 const entry = (path) => fileURLToPath(new URL(path, import.meta.url));
 const hicFile = entry("../.tools/reviewer/downloads/E-MTAB-17439/HiC_GD.hic");
@@ -11,6 +11,8 @@ const hicFile = entry("../.tools/reviewer/downloads/E-MTAB-17439/HiC_GD.hic");
 const genomeDir = entry("../.tools/genome-browser/");
 const atacDir = entry("../.tools/reviewer/downloads/E-MTAB-17264/");
 const rnaDir = entry("../data/rnaseq/");
+const repeatIndex = entry(repeatIndexFile);
+const hasRepeatIndex = existsSync(repeatIndex);
 const genomeFiles = new Map([
   ...["reference.fa", "reference.fa.fai", "chrom.sizes", "features.json", "genes.bb", "exons.bb"]
     .map((name) => [name, genomeDir + name]),
@@ -23,6 +25,7 @@ const genomeFiles = new Map([
     `ATAC_${condition}_shared.bb`,
   ]).map((name) => [name, genomeDir + name]),
   ...wgbsIndexFiles.map((name) => [name, entry(name)]),
+  ...(hasRepeatIndex ? [[repeatIndexFile, repeatIndex]] : []),
   ...rnaFiles.map((name) => [name, rnaDir + name]),
 ]);
 
@@ -39,6 +42,7 @@ export default defineConfig(({ mode }) => {
       __LOCAL_GENOME_ASSETS__: JSON.stringify({
         fasta: existsSync(genomeFiles.get("reference.fa")),
         atac: [...genomeFiles].filter(([name]) => name.startsWith("ATAC_")).every(([, path]) => existsSync(path)),
+        repeatIndex: hasRepeatIndex,
       }),
     },
     server: {

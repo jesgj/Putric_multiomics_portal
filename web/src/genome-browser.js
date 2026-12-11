@@ -2,11 +2,12 @@ import { embed } from "@genome-spy/core";
 import "./portal.css";
 import "./genome-browser.css";
 import {
-  bioStudiesAtacUrl, rnaStructures, rnaWindowLimit, studyGenomeSpec, studyLocus,
+  bioStudiesAtacUrl, repeatWindowLimit, rnaStructures, rnaWindowLimit, studyAnnotations, studyGenomeSpec, studyLocus,
   trackLabel, wgbsBedGraphUrl, wgbsSamples, wgbsWindowLimit, zenodoFastaUrl,
 } from "./study-genome.js";
 import "./mean-bigwig.js";
 import "./wgbs-bedgraph.js";
+import "./remote-bed.js";
 import {
   contigForDomain,
   formatDomain,
@@ -128,6 +129,10 @@ async function main() {
   const perTrackAtac = query.get("atacScale") === "per-track";
   const requestedRna = query.has("rna") ? query.getAll("rna") : rnaStructures;
   const selectedRna = rnaStructures.filter((structure) => requestedRna.includes(structure));
+  const requestedAnnotations = query.getAll("annotation");
+  const selectedAnnotations = studyAnnotations.filter(({ id }) =>
+    requestedAnnotations.includes(id) && (id !== "repeats" || __LOCAL_GENOME_ASSETS__.repeatIndex),
+  ).map(({ id }) => id);
   const directory = study ? (import.meta.env.DEV ? "__local/genome" : "genome") : "demo/genome";
   const hostedAtac = study && !import.meta.env.DEV;
   const customAtacUrl = import.meta.env.VITE_ATAC_BASE_URL;
@@ -155,7 +160,9 @@ async function main() {
     updateDownload();
     must("#wgbs-download").hidden = false;
   }
-  const spec = study ? studyGenomeSpec(trackUrl, replicates, perTrackAtac, selectedRna, { atac, wgbs, meanAtacFromReplicates: hostedAtac && !customAtacUrl }) : trackUrl("spec.json");
+  const spec = study ? studyGenomeSpec(trackUrl, replicates, perTrackAtac, selectedRna, {
+    atac, wgbs, selectedAnnotations, meanAtacFromReplicates: hostedAtac && !customAtacUrl,
+  }) : trackUrl("spec.json");
   const example = study ? "mikado.scaffold_1G17 or SPG7" : "GENE_A or peak_1";
   const label = study ? "Physalia utriculus · Dec23" : "Synthetic demo";
   document.title = `${label} · Genome browser`;
@@ -179,7 +186,9 @@ async function main() {
   const atacScaleLink = must("#atac-scale-mode");
   const rnaForm = must("#rna-track-form");
   const rnaOptions = must("#rna-structures");
+  const annotationOptions = must("#optional-annotations");
   const rnaZoomHint = must("#rna-zoom-hint");
+  const repeatZoomHint = must("#repeat-zoom-hint");
   const wgbsZoomHint = must("#wgbs-zoom-hint");
   if (study) {
     must("#track-mode").hidden = false;
@@ -194,6 +203,19 @@ async function main() {
       const label = document.createElement("label");
       label.append(checkbox, structure);
       rnaOptions.append(label);
+    }
+    for (const { id, title } of studyAnnotations) {
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.name = "annotation";
+      checkbox.value = id;
+      checkbox.checked = selectedAnnotations.includes(id);
+      checkbox.disabled = true;
+      const available = id !== "repeats" || __LOCAL_GENOME_ASSETS__.repeatIndex;
+      if (!available) checkbox.dataset.unavailable = "";
+      const label = document.createElement("label");
+      label.append(checkbox, available ? title : `${title} (index unavailable)`);
+      annotationOptions.append(label);
     }
     rnaForm.hidden = false;
   }
@@ -269,6 +291,7 @@ async function main() {
     const contig = contigForDomain(domain, chromSizes);
     const [start, end] = scale.getDomain();
     rnaZoomHint.hidden = !study || !selectedRna.length || end - start <= rnaWindowLimit;
+    repeatZoomHint.hidden = !selectedAnnotations.includes("repeats") || end - start <= repeatWindowLimit;
     wgbsZoomHint.hidden = !wgbs || end - start <= wgbsWindowLimit;
     elements.chromosomeSelect.value = contig;
 
@@ -281,6 +304,7 @@ async function main() {
       if (perTrackAtac) tracks.set("atacScale", "per-track");
       for (const structure of selectedRna) tracks.append("rna", structure);
       if (!selectedRna.length) tracks.set("rna", "");
+      for (const id of selectedAnnotations) tracks.append("annotation", id);
       conditionLink.search = tracks.toString();
       tracks.set("replicates", "");
       replicateLink.search = tracks.toString();
@@ -375,24 +399,33 @@ async function main() {
 
   rnaForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    const selection = new FormData(rnaForm).getAll("rna");
-    if (selection.length === selectedRna.length && selection.every((structure) => selectedRna.includes(structure))) {
+    const formData = new FormData(rnaForm);
+    const selection = formData.getAll("rna");
+    const annotations = formData.getAll("annotation");
+    if (selection.join() === selectedRna.join() && annotations.join() === selectedAnnotations.join()) {
       return;
     }
     const next = new URLSearchParams((replicates ? replicateLink : conditionLink).search);
     next.delete("rna");
     for (const structure of selection) next.append("rna", structure);
     if (!selection.length) next.set("rna", "");
+    next.delete("annotation");
+    for (const id of annotations) next.append("annotation", id);
     location.search = next.toString();
   });
 
   const readyMessage = `${chromSizes.order.length.toLocaleString("en")} contigs, ${features.length.toLocaleString("en")} searchable features.`;
   function updateTrackStatus() {
     const sources = api.dataLoading.getSnapshot();
-    const failure = sources.find((source) => source.status === "error");
-    if (failure) {
+    const loading = sources.filter(({ status }) => status === "loading");
+    const loadingAnnotations = studyAnnotations.filter(({ id }) =>
+      loading.some(({ viewPath }) => viewPath.split("/").at(-1) === `annotation_${id}`),
+    );
+    if (loadingAnnotations.length) {
+      setStatus(`Loading from Zenodo · ${loadingAnnotations.map(({ title }) => title).join(", ")}…`);
+    } else if (sources.some(({ status }) => status === "error")) {
       setStatus("Some tracks could not load. Reload the page to try again.", "error");
-    } else if (sources.some((source) => source.status === "loading")) {
+    } else if (loading.length) {
       setStatus("Loading visible tracks…");
     } else {
       setStatus(`Ready. ${readyMessage}`, "ok");
@@ -409,7 +442,7 @@ async function main() {
     chromSizes,
     features,
   };
-  document.querySelectorAll(".browser-toolbar :disabled, #feature-query:disabled, #rna-track-form :disabled")
+  document.querySelectorAll(".browser-toolbar :disabled, #feature-query:disabled, #rna-track-form :disabled:not([data-unavailable])")
     .forEach((control) => { control.disabled = false; });
   must(".annotation-jump").hidden = false;
   must("#genome-zoom-help").hidden = false;
