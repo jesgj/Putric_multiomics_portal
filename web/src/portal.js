@@ -1,10 +1,6 @@
 import "./portal.css";
 
 const releaseStatus = document.querySelector("#release-status");
-const studyGenome = import.meta.env.DEV || import.meta.env.MODE === "study";
-if (studyGenome) {
-  document.querySelector("#genome-status").textContent = "Dec23 assembly with ATAC-seq and WGBS tracks.";
-}
 
 function showHicLink() {
   document.querySelector("#hic-link").hidden = false;

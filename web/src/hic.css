@@ -77,6 +77,14 @@
   background: linear-gradient(150deg, #cceaf7, #edf8fc);
 }
 
+#hic-viewer [id$="-contact-map-hic-nav-bar-map-label"] {
+  display: none;
+}
+
+#hic-viewer [id$="-contact-map-hic-nav-bar-map-container"] .hic-nav-bar-button-container {
+  margin-inline-start: auto;
+}
+
 #hic-viewer :is(.hic-navbar-container, .hic-menu) :is(input, select) {
   box-sizing: border-box;
   border: 1px solid #92b8cb;
