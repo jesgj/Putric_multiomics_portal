@@ -124,10 +124,17 @@
               <ul id="feature-results" class="feature-results"></ul>
             </search>
 
+            <section class="wgbs-download" id="wgbs-download" hidden>
+              <label for="wgbs-download-file">WGBS replicate</label>
+              <select id="wgbs-download-file"></select>
+              <a class="viewer-link" id="wgbs-download-link" target="_blank" rel="noopener">Download bedGraph from BioStudies</a>
+            </section>
+
             <section class="legend-card">
               <h3>What is shown</h3>
               <p id="track-key"></p>
-              <p id="gene-start-key" hidden>Blocks are exons. Arrows along the connecting line show transcription direction.</p>
+              <p id="wgbs-zoom-hint" hidden>WGBS shows 1 Mb summaries. Zoom to 1 Mb or less for individual CpGs.</p>
+              <p id="gene-start-key" hidden>Blocks are exons. Arrows point from the 5′ end toward the 3′ end.</p>
             </section>
           </aside>
         </div>

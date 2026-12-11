@@ -11,34 +11,49 @@ Run `npm run build` to build into `dist/`. For GitHub Pages under a repository s
 
 Open `/genome-browser/` on the development server to browse the local *Physalia utriculus* Dec23 assembly and E-MTAB-17264 ATAC-seq data.
 
-1. Place `genome.zip` at the repository root and the eight `ATAC_*.narrowPeak` and eight matching `ATAC_*.bw` files in `.tools/reviewer/downloads/E-MTAB-17264/`.
-2. From the repository root, run `pixi run python scripts/prepare_genome_browser.py`. This extracts the indexed FASTA, makes BigBed tracks from the annotation and peaks, and writes the gene search index under `.tools/genome-browser/`.
-3. Place the ten `WGBS_*_CpG.bedGraph` files from E-MTAB-17267 in `.tools/reviewer/downloads/E-MTAB-17267/`. From the repository root, run `pixi run python scripts/prepare_wgbs.py` to generate their indexed BigWigs.
-4. Run `pixi run python scripts/prepare_condition_tracks.py` to build the condition summaries from the local study data.
-5. Try `scaffold_1:250000-500000` for ATAC and WGBS, search for `SPG7`, or enter `scaffold_1:28127-28150` to see individual reference bases. Switch between **By condition** and **Replicates** using the controls above the viewer.
+1. Place the eight `ATAC_*.narrowPeak` and eight matching `ATAC_*.bw` files in `.tools/reviewer/downloads/E-MTAB-17264/`.
+2. From the repository root, run `pixi run python scripts/prepare_genome_browser.py --zenodo`. This verifies the reference FASTA and GFF3, indexes the FASTA and annotations, and writes the gene search index under `.tools/genome-browser/`. For an offline build, place `genome.zip` at the repository root and omit `--zenodo`. Git ignores the archive.
+3. Run `pixi run python scripts/prepare_condition_tracks.py --atac-only` to build the ATAC condition tracks from the local study data.
+4. Try `scaffold_1:250000-500000` for ATAC and WGBS, search for `SPG7`, or enter `scaffold_1:28127-28150` to see individual reference bases. Switch between **By condition** and **Replicates** using the controls above the viewer.
 
-The default ATAC view shows the arithmetic mean of the two RPGC coverage tracks, treating absent coverage as zero where the other replicate has signal. The mint bars show the intersection of the peak intervals covered by both replicates. The WGBS condition view averages the two exact fractions calculated from MethylDackel read counts, using only CpG intervals measured in both. The replicate view uses the original CpG percentage divided by 100. Both WGBS views use the same 0–1 vertical scale, retain measured zeros, and omit the lambda control contig. At broader zoom levels GenomeSpy displays BigWig summaries.
+The default ATAC view shows the arithmetic mean of the two RPGC coverage tracks, treating absent coverage as zero where the other replicate has signal. The mint bars show the intersection of the peak intervals covered by both replicates. The WGBS condition view averages the two exact fractions calculated from MethylDackel read counts, using only CpG intervals measured in both. The replicate view uses the original CpG percentage divided by 100. Both WGBS views use the same 0–1 vertical scale, retain measured zeros, and omit the lambda control contig.
 
 The Vite development server serves local assets with byte ranges. The regular `npm run build` uses the synthetic demo. Add `?demo` to a study or development URL to switch to the demo.
 
 ## Build with study data
 
-Run `npm run build:study` from `web/`. The build downloads and verifies the FASTA and GFF3 from [Zenodo 25089258](https://zenodo.org/records/25089258) and caches them under `.tools/zenodo/25089258/`. It generates the FASTA index, contig sizes, gene and exon BigBeds, and gene search index from those files. It also downloads the eight narrowPeak files from BioStudies, indexes them as BigBed, and prepares ATAC and WGBS tracks using the local inputs above. Both `.tools/` and `web/dist/` are ignored by Git.
+Run `npm run build:study` from `web/`. The build downloads and verifies the FASTA and GFF3 from [Zenodo 25089258](https://zenodo.org/records/25089258) and caches them under `.tools/zenodo/25089258/`. It generates the FASTA index, contig sizes, gene and exon BigBeds, and gene search index from those files. It uses the eight local ATAC narrowPeak files when available, or downloads them from BioStudies, then indexes them as BigBed. Both `.tools/` and `web/dist/` are ignored by Git.
+
+The ATAC-seq and WGBS tentacle tracks display **TE** in both views. The input filenames retain the BioStudies **DZ** sample code.
 
 To generate just the reference index and annotation assets, run `pixi run python scripts/prepare_genome_browser.py --zenodo --reference-only` from the repository root.
 
 If the study requires reviewer access, set the build environment secret `ARRAYEXPRESS_REVIEWER_KEY` or use the existing local `.URLS_for_reviewers` file. The build uses the credential only for the BioStudies download.
 
-For GitHub Pages, host the generated WGBS BigWigs externally, then run:
+For GitHub Pages, the browser streams the eight ATAC-seq replicate BigWigs directly from [BioStudies E-MTAB-17264](https://www.ebi.ac.uk/biostudies/arrayexpress/studies/E-MTAB-17264). The condition view calculates coverage means from both streamed tracks. At broad zoom levels it combines BigWig summaries. To use a different ATAC mirror, set `VITE_ATAC_BASE_URL` to an HTTPS directory with the eight replicate files and four precomputed `ATAC_*_mean.bw` files.
+
+### WGBS in GenomeSpy
+
+Pages publishes five JSON indexes, one for each pair of replicates. At spans up to 1 Mb, GenomeSpy reads the necessary byte ranges directly from the ten original [BioStudies E-MTAB-17267 bedGraphs](https://www.ebi.ac.uk/biostudies/arrayexpress/studies/E-MTAB-17267). The **WGBS replicate** selector links to those originals for download.
+
+At spans above 1 Mb, including **Whole genome**, GenomeSpy uses the mean CpG methylation in 1 Mb bins from the indexes. Bins reset at each contig and the tooltip shows the number of measured CpGs contributing to each value. The condition overview uses only shared CpGs, just like the detail view. Wide views use the JSON indexes alone.
+
+To regenerate the indexes, place the ten byte-identical `.bedGraph` files in `.tools/reviewer/downloads/E-MTAB-17267/` and prepare Dec23 `chrom.sizes` as above. Then run these commands from the repository root:
 
 ```sh
-VITE_WGBS_BASE_URL=https://data.example.org/wgbs/ \
-npm run build:study -- --base=/REPOSITORY/
+python3 scripts/index_wgbs.py
+python3 scripts/index_wgbs.py --check-remote --origin https://jesgj.github.io
 ```
 
-External hosts must support HTTP byte ranges and allow the Pages origin through CORS. `VITE_WGBS_BASE_URL` points to a directory containing the ten replicate `WGBS_*_CpG.bw` files and the five `WGBS_*_mean_CpG.bw` summary files and skips their build-time conversion. GenomeSpy streams the FASTA from Zenodo's public file API. Set `VITE_REFERENCE_FASTA_URL` only if mirroring the byte-identical FASTA. Deploy `web/dist/` as the build artifact. It includes the FASTA index, annotations, ATAC BigWigs, generated peak BigBeds, and the 20 verified RNA-seq BigWigs.
+The manual Pages workflow checks all ten indexed files for HTTP 206, CORS, and a matching byte fingerprint before building. Select **GitHub Actions** as the Pages source to use that workflow.
 
-The build verifies the 20 BigWigs in `data/rnaseq/` against the published [Zenodo checksums](https://doi.org/10.5281/zenodo.25089258) and includes them in the site artifact. If a checked-in copy is absent, the preparation script downloads and verifies that file in the local Zenodo cache. If the combined site exceeds the GitHub Pages size limit, set `VITE_RNASEQ_BASE_URL` to an HTTPS directory that serves the same 20 BigWigs with byte ranges and CORS.
+For other genome browsers, `pixi run python scripts/cache_wgbs.py` generates or reuses the ten WGBS replicate BigWigs and five condition-mean BigWigs under `.tools/genome-browser/`, downloading any missing original bedGraphs. These are optional exports.
+
+### Other study assets
+
+Deploy `web/dist/` as the build artifact. It includes the FASTA index, annotations, ATAC peak BigBeds, and RNA-seq BigWigs. GenomeSpy streams the FASTA from Zenodo's public file API. Set `VITE_REFERENCE_FASTA_URL` only if mirroring the byte-identical FASTA.
+
+The build verifies the 20 BigWigs in `data/rnaseq/` against the published [Zenodo checksums](https://doi.org/10.5281/zenodo.25089258) and includes them in the site artifact. The build reads these files from the checkout and verifies them offline.
 
 All structures are selected by default. Change the **RNA-seq structures** selection and select **Apply** to refine what is shown. RNA-seq appears alongside any available ATAC-seq and WGBS tracks. **By condition** averages the two replicates for each strand within each structure, treating missing coverage as zero. At broad zoom levels the mean uses BigWig summaries. **Replicates** displays the four tracks for each selected structure separately.
 

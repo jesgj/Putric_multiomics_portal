@@ -1,8 +1,12 @@
 import { embed } from "@genome-spy/core";
 import "./portal.css";
 import "./genome-browser.css";
-import { rnaStructures, rnaWindowLimit, studyGenomeSpec, studyLocus, zenodoFastaUrl } from "./study-genome.js";
+import {
+  bioStudiesAtacUrl, rnaStructures, rnaWindowLimit, studyGenomeSpec, studyLocus,
+  trackLabel, wgbsBedGraphUrl, wgbsSamples, wgbsWindowLimit, zenodoFastaUrl,
+} from "./study-genome.js";
 import "./mean-bigwig.js";
+import "./wgbs-bedgraph.js";
 import {
   contigForDomain,
   formatDomain,
@@ -119,27 +123,39 @@ async function main() {
   const query = new URLSearchParams(location.search);
   const study = (import.meta.env.DEV || import.meta.env.MODE === "study") && !query.has("demo");
   const atac = study && (!import.meta.env.DEV || __LOCAL_GENOME_ASSETS__.atac);
-  const wgbs = study && (!import.meta.env.DEV || __LOCAL_GENOME_ASSETS__.wgbs);
+  const wgbs = study;
   const replicates = query.has("replicates");
   const perTrackAtac = query.get("atacScale") === "per-track";
   const requestedRna = query.has("rna") ? query.getAll("rna") : rnaStructures;
   const selectedRna = rnaStructures.filter((structure) => requestedRna.includes(structure));
   const directory = study ? (import.meta.env.DEV ? "__local/genome" : "genome") : "demo/genome";
+  const hostedAtac = study && !import.meta.env.DEV;
+  const customAtacUrl = import.meta.env.VITE_ATAC_BASE_URL;
+  const atacUrl = customAtacUrl || bioStudiesAtacUrl;
   const trackUrl = (file) => {
-    const rnaUrl = import.meta.env.VITE_RNASEQ_BASE_URL;
-    if (study && rnaUrl && file.startsWith("RNAseq_")) {
-      return new URL(file, rnaUrl.replace(/\/?$/, "/")).href;
-    }
     if (study && file === "reference.fa" && (!import.meta.env.DEV || !__LOCAL_GENOME_ASSETS__.fasta)) {
       return import.meta.env.VITE_REFERENCE_FASTA_URL || zenodoFastaUrl;
     }
-    const wgbsUrl = import.meta.env.VITE_WGBS_BASE_URL;
-    if (study && !import.meta.env.DEV && wgbsUrl && file.startsWith("WGBS_")) {
-      return new URL(file, wgbsUrl.replace(/\/?$/, "/")).href;
+    if (hostedAtac && file.startsWith("ATAC_") && file.endsWith(".bw")) {
+      return new URL(file, atacUrl.replace(/\/?$/, "/")).href;
     }
     return assetUrl(`${directory}/${file}`);
   };
-  const spec = study ? studyGenomeSpec(trackUrl, replicates, perTrackAtac, selectedRna, { atac, wgbs }) : trackUrl("spec.json");
+  if (wgbs) {
+    const select = must("#wgbs-download-file");
+    const download = must("#wgbs-download-link");
+    for (const sample of wgbsSamples) {
+      const { label, replicate } = trackLabel(sample);
+      select.add(new Option(`${label} · replicate ${replicate}`, sample));
+    }
+    function updateDownload() {
+      download.href = wgbsBedGraphUrl(select.value);
+    }
+    select.addEventListener("change", updateDownload);
+    updateDownload();
+    must("#wgbs-download").hidden = false;
+  }
+  const spec = study ? studyGenomeSpec(trackUrl, replicates, perTrackAtac, selectedRna, { atac, wgbs, meanAtacFromReplicates: hostedAtac && !customAtacUrl }) : trackUrl("spec.json");
   const example = study ? "mikado.scaffold_1G17 or SPG7" : "GENE_A or peak_1";
   const label = study ? "Physalia utriculus · Dec23" : "Synthetic demo";
   document.title = `${label} · Genome browser`;
@@ -164,6 +180,7 @@ async function main() {
   const rnaForm = must("#rna-track-form");
   const rnaOptions = must("#rna-structures");
   const rnaZoomHint = must("#rna-zoom-hint");
+  const wgbsZoomHint = must("#wgbs-zoom-hint");
   if (study) {
     must("#track-mode").hidden = false;
     (replicates ? replicateLink : conditionLink).setAttribute("aria-current", "page");
@@ -252,6 +269,7 @@ async function main() {
     const contig = contigForDomain(domain, chromSizes);
     const [start, end] = scale.getDomain();
     rnaZoomHint.hidden = !study || !selectedRna.length || end - start <= rnaWindowLimit;
+    wgbsZoomHint.hidden = !wgbs || end - start <= wgbsWindowLimit;
     elements.chromosomeSelect.value = contig;
 
     const locus = contig === "*" ? "*" : formatDomain(domain, chromSizes);

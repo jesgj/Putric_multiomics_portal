@@ -2,6 +2,11 @@ export const studySamples = ["DGZ_1", "DGZ_2", "DZ_1", "DZ_2", "GD_1", "GD_2", "
 export const atacConditions = ["DGZ", "DZ", "GD", "GZ"];
 export const wgbsConditions = [...atacConditions, "PN"];
 export const wgbsSamples = [...studySamples, "PN_1", "PN_2"];
+export const bioStudiesAtacUrl = "https://ftp.ebi.ac.uk/pub/databases/biostudies/E-MTAB-/264/E-MTAB-17264/Files/";
+const bioStudiesWgbsUrl = "https://ftp.ebi.ac.uk/pub/databases/biostudies/E-MTAB-/267/E-MTAB-17267/Files/";
+export const wgbsWindowLimit = 1_000_000;
+export const wgbsBedGraphUrl = (sample) => `${bioStudiesWgbsUrl}WGBS_${sample}_CpG.bedGraph`;
+export const wgbsIndexFiles = wgbsConditions.map((condition) => `wgbs-index/${condition}.json`);
 export const studyLocus = "scaffold_1:250000-500000";
 export const rnaStructures = ["DGZ", "GD", "GZ", "PN", "TE"];
 export const rnaFiles = rnaStructures.flatMap((structure) =>
@@ -32,7 +37,7 @@ function rnaTracks(assetUrl, structure, replicates) {
   });
 }
 
-function trackLabel(sample) {
+export function trackLabel(sample) {
   const [condition, replicate] = sample.split("_");
   const label = condition === "DZ" ? "TE" : condition;
   return { label, replicate };
@@ -45,7 +50,7 @@ function locusEncoding(start, end) {
   };
 }
 
-export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, selectedRna = [], { atac = true, wgbs = true } = {}) {
+export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, selectedRna = [], { atac = true, wgbs = true, meanAtacFromReplicates = false } = {}) {
   const atacTracks = replicates ? studySamples : atacConditions;
   const wgbsTracks = replicates ? wgbsSamples : wgbsConditions;
   const bedEncoding = locusEncoding("chromStart", "chromEnd");
@@ -115,7 +120,6 @@ export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, sele
             name: "gene-directions",
             transform: [
               { type: "filter", expr: "datum.strand === '+' || datum.strand === '-'" },
-              { type: "formula", expr: "datum.strand === '+' ? 'forward' : 'reverse'", as: "arrowDirection" },
             ],
             mark: {
               type: "arrow",
@@ -129,7 +133,11 @@ export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, sele
             encoding: {
               ...bedEncoding,
               y: { value: 0.5 },
-              direction: { field: "arrowDirection", type: "nominal", scale: null },
+              direction: {
+                field: "strand",
+                type: "nominal",
+                scale: { type: "ordinal", domain: ["+", "-"], range: ["forward", "reverse"] },
+              },
               tooltip: [...tooltips, { field: "strand", title: "Strand" }],
             },
           },
@@ -154,12 +162,15 @@ export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, sele
         vconcat: atacTracks.flatMap((sample, index) => {
           const { label, replicate } = trackLabel(sample);
           const title = `ATAC ${label}`;
+          const signal = !replicates && meanAtacFromReplicates
+            ? { type: "meanBigWig", mean: true, url: [1, 2].map((rep) => assetUrl(`ATAC_${sample}_${rep}.bw`)) }
+            : { type: "bigwig", url: assetUrl(`ATAC_${sample}${replicates ? "" : "_mean"}.bw`) };
           return [
             {
               name: `signal_${sample}`,
               title: replicate ? `${title} / replicate ${replicate}` : title,
               height: 42,
-              data: { lazy: { type: "bigwig", url: assetUrl(`ATAC_${sample}${replicates ? "" : "_mean"}.bw`) } },
+              data: { lazy: signal },
               layer: [
                 {
                   mark: { type: "rect", color: "#82c7ed" },
@@ -213,8 +224,12 @@ export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, sele
           name: `wgbs_${sample}`,
           title: `WGBS ${label}${replicate ? " / replicate " + replicate : ""}`,
           height: 42,
-          data: { lazy: { type: "bigwig", url: assetUrl(`WGBS_${sample}${replicates ? "" : "_mean"}_CpG.bw`) } },
-          mark: { type: "rect", color: "#c5b4ff" },
+          data: { lazy: {
+            type: "wgbsBedGraph",
+            url: assetUrl(`wgbs-index/${sample.split("_")[0]}.json`),
+            ...(replicates && { sample }),
+          } },
+          mark: { type: "rect", color: "#c5b4ff", minWidth: 1 },
           encoding: {
             ...locusEncoding("start", "end"),
             y: {
@@ -227,7 +242,10 @@ export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, sele
               },
             },
             y2: { value: 0 },
-            tooltip: [{ field: "score", title: "CpG methylation (0–1)", format: ".3f" }],
+            tooltip: [
+              { field: "score", title: "CpG methylation (0–1)", format: ".3f" },
+              { field: "cpgCount", title: "Measured CpGs", format: ",d" },
+            ],
           },
         };
       }),

@@ -1,5 +1,6 @@
 """Cache the 20 public RNA-seq BigWigs for the portal."""
 
+import argparse
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import file_digest
 from time import sleep
@@ -22,7 +23,7 @@ CHECKSUMS = {
 }
 
 
-def download(asset):
+def download(asset, local_only=False):
     filename, checksum = asset
     tracked_copy = ROOT / "data/rnaseq" / filename
     if tracked_copy.is_file():
@@ -31,6 +32,8 @@ def download(asset):
                 raise ValueError(f"Zenodo checksum mismatch for {tracked_copy}")
         print(f"Verified {filename}", flush=True)
         return
+    if local_only:
+        raise FileNotFoundError(f"Missing checked-in RNA-seq BigWig: {tracked_copy}")
     for delay in (15, 30, None):
         try:
             zenodo_asset(OUT.parent / "zenodo/25089258", filename, checksum)
@@ -44,10 +47,13 @@ def download(asset):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--local-only", action="store_true", help="Verify checked-in files without downloading.")
+    args = parser.parse_args()
     assets = [
         (f"RNAseq_{sample}.{strand}.bw", checksum)
         for sample, checksums in CHECKSUMS.items()
         for strand, checksum in zip(("fwd", "rev"), checksums, strict=True)
     ]
     with ThreadPoolExecutor(max_workers=2) as pool:
-        list(pool.map(download, assets))
+        list(pool.map(lambda asset: download(asset, args.local_only), assets))

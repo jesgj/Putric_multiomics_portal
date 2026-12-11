@@ -70,9 +70,13 @@ def download_peaks(directory):
 
     def download(sample):
         filename = f"ATAC_{sample}.narrowPeak"
-        endpoint = f"https://www.ebi.ac.uk/biostudies/files/E-MTAB-17264/{filename}"
         if query:
-            endpoint += f"?{query}"
+            endpoint = f"https://www.ebi.ac.uk/biostudies/files/E-MTAB-17264/{filename}?{query}"
+        else:
+            endpoint = (
+                "https://ftp.ebi.ac.uk/pub/databases/biostudies/E-MTAB-/264/"
+                f"E-MTAB-17264/Files/{filename}"
+            )
         for attempt in range(3):
             try:
                 with build_opener(BioStudiesRedirect).open(endpoint, timeout=60) as response:

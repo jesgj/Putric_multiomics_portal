@@ -1,5 +1,6 @@
-"""Build equal-replicate ATAC and WGBS summaries for the Dec23 browser."""
+"""Build ATAC condition tracks and optional WGBS BigWig exports for Dec23."""
 
+import argparse
 from concurrent.futures import ProcessPoolExecutor
 from itertools import groupby
 from pathlib import Path
@@ -132,25 +133,27 @@ def overlapping_peaks(first, second):
 def write_atac(condition, sizes):
     prefix = f"ATAC_{condition}"
     names = (f"{prefix}_1", f"{prefix}_2")
+    external_signal = os.environ.get("VITE_ATAC_BASE_URL")
     with TemporaryDirectory(dir=OUT) as directory:
         staging = Path(directory)
         signal = staging / f"{prefix}_mean.bw"
-        with (
-            pyBigWig.open(str(ATAC / f"{names[0]}.bw")) as first,
-            pyBigWig.open(str(ATAC / f"{names[1]}.bw")) as second,
-            pyBigWig.open(str(signal), "w") as dest,
-        ):
-            lengths = [bw.chroms() for bw in (first, second)]
-            for contigs in lengths:
-                if any(sizes.get(chrom) != size for chrom, size in contigs.items()):
-                    raise ValueError(f"{condition}: ATAC BigWig does not match Dec23")
-            dest.addHeader(list(sizes.items()))
-            for chrom in sizes:
-                a = first.intervals(chrom) if chrom in lengths[0] else None
-                b = second.intervals(chrom) if chrom in lengths[1] else None
-                starts, ends, values = mean_coverage(a, b)
-                if starts:
-                    dest.addEntries([chrom] * len(starts), starts, ends=ends, values=values)
+        if not external_signal:
+            with (
+                pyBigWig.open(str(ATAC / f"{names[0]}.bw")) as first,
+                pyBigWig.open(str(ATAC / f"{names[1]}.bw")) as second,
+                pyBigWig.open(str(signal), "w") as dest,
+            ):
+                lengths = [bw.chroms() for bw in (first, second)]
+                for contigs in lengths:
+                    if any(sizes.get(chrom) != size for chrom, size in contigs.items()):
+                        raise ValueError(f"{condition}: ATAC BigWig does not match Dec23")
+                dest.addHeader(list(sizes.items()))
+                for chrom in sizes:
+                    a = first.intervals(chrom) if chrom in lengths[0] else None
+                    b = second.intervals(chrom) if chrom in lengths[1] else None
+                    starts, ends, values = mean_coverage(a, b)
+                    if starts:
+                        dest.addEntries([chrom] * len(starts), starts, ends=ends, values=values)
         first, second = (union_peaks(OUT / f"{name}.bb") for name in names)
         bed = staging / "overlap.bed"
         with bed.open("w") as handle:
@@ -159,16 +162,20 @@ def write_atac(condition, sizes):
                     handle.write(f"{chrom}\t{start}\t{end}\tShared peak\n")
         peaks = staging / f"{prefix}_shared.bb"
         bigbed(bed, peaks, OUT / "chrom.sizes", "bed4")
-        for path in (signal, peaks):
-            path.replace(OUT / path.name)
-    print(f"{prefix}: RPGC mean and shared peaks", flush=True)
+        if signal.exists():
+            signal.replace(OUT / signal.name)
+        peaks.replace(OUT / peaks.name)
+    print(f"{prefix}: prepared shared peaks" + (" and RPGC mean" if not external_signal else ""), flush=True)
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--atac-only", action="store_true", help="Skip optional WGBS BigWig exports")
+    args = parser.parse_args()
     sizes = {chrom: int(length) for chrom, length in map(str.split, (OUT / "chrom.sizes").read_text().splitlines())}
     with ProcessPoolExecutor(max_workers=4) as pool:
         jobs = [pool.submit(write_atac, condition, sizes) for condition in CONDITIONS]
-        if not os.environ.get("VITE_WGBS_BASE_URL"):
+        if not args.atac_only and not os.environ.get("VITE_WGBS_BASE_URL"):
             jobs.extend(pool.submit(write_wgbs, condition, sizes) for condition in (*CONDITIONS, "PN"))
         for job in jobs:
             job.result()

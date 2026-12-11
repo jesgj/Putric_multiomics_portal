@@ -1,9 +1,9 @@
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, stat } from "node:fs/promises";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv, normalizePath, searchForWorkspaceRoot } from "vite";
-import { atacConditions, rnaFiles, studySamples, wgbsConditions, wgbsSamples } from "./src/study-genome.js";
+import { atacConditions, rnaFiles, studySamples, wgbsIndexFiles } from "./src/study-genome.js";
 
 const entry = (path) => fileURLToPath(new URL(path, import.meta.url));
 const hicFile = entry("../.tools/reviewer/downloads/E-MTAB-17439/HiC_GD.hic");
@@ -11,11 +11,6 @@ const hicFile = entry("../.tools/reviewer/downloads/E-MTAB-17439/HiC_GD.hic");
 const genomeDir = entry("../.tools/genome-browser/");
 const atacDir = entry("../.tools/reviewer/downloads/E-MTAB-17264/");
 const rnaDir = entry("../data/rnaseq/");
-const zenodoCache = entry("../.tools/zenodo/25089258/");
-const wgbsFiles = [
-  ...wgbsSamples.map((sample) => `WGBS_${sample}_CpG.bw`),
-  ...wgbsConditions.map((condition) => `WGBS_${condition}_mean_CpG.bw`),
-];
 const genomeFiles = new Map([
   ...["reference.fa", "reference.fa.fai", "chrom.sizes", "features.json", "genes.bb", "exons.bb"]
     .map((name) => [name, genomeDir + name]),
@@ -27,27 +22,23 @@ const genomeFiles = new Map([
     `ATAC_${condition}_mean.bw`,
     `ATAC_${condition}_shared.bb`,
   ]).map((name) => [name, genomeDir + name]),
-  ...wgbsFiles.map((name) => [name, genomeDir + name]),
-  ...rnaFiles.map((name) => {
-    const trackedFile = rnaDir + name;
-    return [name, existsSync(trackedFile) ? trackedFile : zenodoCache + name];
-  }),
+  ...wgbsIndexFiles.map((name) => [name, entry(name)]),
+  ...rnaFiles.map((name) => [name, rnaDir + name]),
 ]);
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, entry("."), "VITE_");
   const fastaUrl = env.VITE_REFERENCE_FASTA_URL;
-  const wgbsUrl = env.VITE_WGBS_BASE_URL;
-  const rnaUrl = env.VITE_RNASEQ_BASE_URL;
+  const atacUrl = env.VITE_ATAC_BASE_URL;
   const studyFiles = [...genomeFiles].filter(([name]) =>
-    name !== "reference.fa" && !(wgbsUrl && wgbsFiles.includes(name)) && !(rnaUrl && rnaFiles.includes(name))
+    name !== "reference.fa" &&
+    !(name.endsWith(".bw") && name.startsWith("ATAC_"))
   );
   return {
     define: {
       __LOCAL_GENOME_ASSETS__: JSON.stringify({
         fasta: existsSync(genomeFiles.get("reference.fa")),
         atac: [...genomeFiles].filter(([name]) => name.startsWith("ATAC_")).every(([, path]) => existsSync(path)),
-        wgbs: wgbsFiles.every((name) => existsSync(genomeFiles.get(name))),
       }),
     },
     server: {
@@ -63,11 +54,8 @@ export default defineConfig(({ mode }) => {
         if (fastaUrl && !/^https:\/\//.test(fastaUrl)) {
           throw new Error("VITE_REFERENCE_FASTA_URL must be an HTTPS URL.");
         }
-        if (wgbsUrl && !/^https:\/\//.test(wgbsUrl)) {
-          throw new Error("VITE_WGBS_BASE_URL must be an HTTPS directory URL.");
-        }
-        if (rnaUrl && !/^https:\/\//.test(rnaUrl)) {
-          throw new Error("VITE_RNASEQ_BASE_URL must be an HTTPS directory URL.");
+        if (atacUrl && !/^https:\/\//.test(atacUrl)) {
+          throw new Error("VITE_ATAC_BASE_URL must be an HTTPS directory URL.");
         }
         for (const [name, path] of studyFiles) {
           const file = await stat(path).catch(() => undefined);
@@ -77,8 +65,11 @@ export default defineConfig(({ mode }) => {
       async writeBundle(options) {
         if (mode !== "study") return;
         const directory = resolve(options.dir, "genome");
-        await mkdir(directory, { recursive: true });
-        await Promise.all(studyFiles.map(([name, path]) => copyFile(path, resolve(directory, name))));
+        await Promise.all(studyFiles.map(async ([name, path]) => {
+          const target = resolve(directory, name);
+          await mkdir(dirname(target), { recursive: true });
+          await copyFile(path, target);
+        }));
       },
     }, {
       name: "local-study-assets",

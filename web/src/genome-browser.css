@@ -98,6 +98,14 @@
   gap: 0.55rem;
 }
 
+.wgbs-download {
+  margin-top: 1rem;
+}
+
+.wgbs-download .viewer-link {
+  margin-top: 0.55rem;
+}
+
 .genome-page :is(.browser-toolbar, .sidebar, .atac-scale) :is(input, select, button) {
   font: inherit;
 }

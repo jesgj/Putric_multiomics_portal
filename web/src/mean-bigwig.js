@@ -25,7 +25,21 @@ export function meanBigWigIntervals(features, replicateCount) {
   return result;
 }
 
-class RnaBigWigSource extends BigWigSource {
+class MeanBigWigSource extends BigWigSource {
+  async loadWindow(domain, handles, signal) {
+    if (!this.params.mean) return super.loadWindow(domain, handles, signal);
+    if (handles.length !== this.params.url.length) {
+      throw new Error("All BigWig replicates must load to calculate mean coverage.");
+    }
+    const window = await super.loadWindow(domain, handles, signal);
+    if (window) {
+      window.data = window.data.map((chunk) => meanBigWigIntervals(chunk, handles.length));
+    }
+    return window;
+  }
+}
+
+class RnaBigWigSource extends MeanBigWigSource {
   #paused = false;
 
   onDomainChanged(domain) {
@@ -47,18 +61,8 @@ class RnaBigWigSource extends BigWigSource {
       await super.requestInterval(domain);
     }
   }
-
-  async loadWindow(domain, handles, signal) {
-    if (!this.params.mean) return super.loadWindow(domain, handles, signal);
-    if (handles.length !== this.params.url.length) {
-      throw new Error("All RNA-seq replicates must load to calculate mean coverage.");
-    }
-    const window = await super.loadWindow(domain, handles, signal);
-    if (window) {
-      window.data = window.data.map((chunk) => meanBigWigIntervals(chunk, handles.length));
-    }
-    return window;
-  }
 }
 
 registerLazyDataSource((params) => params?.type === "rnaBigWig", RnaBigWigSource);
+
+registerLazyDataSource((params) => params?.type === "meanBigWig", MeanBigWigSource);
