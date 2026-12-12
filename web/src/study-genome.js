@@ -131,17 +131,21 @@ export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, sele
           { type: "flattenSequence", as: ["offset", "base"] },
           { type: "formula", expr: "datum.start + datum.offset + 0.5", as: "position" },
         ],
-        mark: { type: "text", size: 11 },
-        encoding: {
-          x: { chrom: "chrom", pos: "position", type: "locus" },
-          text: { field: "base" },
-          color: {
-            field: "base",
-            type: "nominal",
-            scale: { domain: ["A", "C", "G", "T", "N"], range: ["#a5f4de", "#82c7ed", "#ffd68c", "#ffa6b7", "#b3c5d5"] },
-            legend: null,
+        layer: [{
+          // Fade out cached bases before the 11 px glyphs overlap on zoom-out.
+          opacity: { unitsPerPixel: [1 / 8, 1 / 11], values: [0, 1] },
+          mark: { type: "text", size: 11 },
+          encoding: {
+            x: { chrom: "chrom", pos: "position", type: "locus" },
+            text: { field: "base" },
+            color: {
+              field: "base",
+              type: "nominal",
+              scale: { domain: ["A", "C", "G", "T", "N"], range: ["#a5f4de", "#82c7ed", "#ffd68c", "#ffa6b7", "#b3c5d5"] },
+              legend: null,
+            },
           },
-        },
+        }],
       },
       {
         name: "gene-models",
