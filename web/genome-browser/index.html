@@ -106,12 +106,32 @@
               <button type="button" class="viewer-link" id="zoom-to-rna">Zoom to RNA-seq</button>
             </div>
             <p id="repeat-zoom-hint" class="hint" hidden>RepeatMasker annotations are available at 1 Mb or closer.</p>
+            <p id="wgbs-zoom-hint" class="hint" hidden>WGBS shows 1 Mb summaries. Zoom to 1 Mb or less for individual CpGs.</p>
             <div class="atac-scale" id="atac-scale" hidden>
               <span id="atac-range"></span>
               <button type="button" class="viewer-link" id="atac-scale-toggle">Fix scale</button>
               <a class="viewer-link" id="atac-scale-mode">Per-track scale</a>
               <span id="atac-scale-warning" role="status" hidden></span>
             </div>
+            <details id="figure-tools" hidden>
+              <summary>Colors &amp; export</summary>
+              <fieldset>
+                <div class="figure-actions">
+                  <strong>Download current view</strong>
+                  <button class="viewer-link" data-format="png">PNG</button>
+                  <button class="viewer-link" data-format="svg">SVG</button>
+                  <button class="viewer-link" data-format="pdf">PDF</button>
+                </div>
+                <p class="hint">PNG and PDF use a high-resolution image. SVG keeps labels editable and may embed dense layers as images.</p>
+                <div class="figure-colors"></div>
+                <div class="figure-actions">
+                  <button class="viewer-link" data-preset="2">Light preset</button>
+                  <button class="viewer-link" data-preset="1">Reset colors</button>
+                  <button class="viewer-link" id="apply-colors" disabled>Apply colors</button>
+                </div>
+              </fieldset>
+              <p role="status"></p>
+            </details>
             <div
               id="genome-view"
               class="genome-view"
@@ -152,13 +172,6 @@
                 <li><a href="https://www.ebi.ac.uk/biostudies/arrayexpress/studies/E-MTAB-17267" target="_blank" rel="noopener">WGBS · BioStudies</a></li>
                 <li><a href="https://zenodo.org/records/25089258" target="_blank" rel="noopener">Genome, RNA-seq &amp; annotations · Zenodo</a></li>
               </ul>
-            </section>
-
-            <section class="legend-card">
-              <h3>What is shown</h3>
-              <p id="track-key"></p>
-              <p id="wgbs-zoom-hint" hidden>WGBS shows 1 Mb summaries. Zoom to 1 Mb or less for individual CpGs.</p>
-              <p id="gene-start-key" hidden>Blocks are exons. Arrows point from the 5′ end toward the 3′ end.</p>
             </section>
           </aside>
         </div>

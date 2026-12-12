@@ -48,6 +48,10 @@
   margin-top: 0.85rem;
 }
 
+.rna-track-form > button {
+  margin-bottom: 0.3rem;
+}
+
 .rna-track-form fieldset {
   display: flex;
   flex-wrap: wrap;
@@ -134,6 +138,10 @@
   opacity: 1;
 }
 
+#feature-query::placeholder {
+  opacity: 0.65;
+}
+
 .genome-page :is(a, input, select, button):focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
@@ -155,8 +163,7 @@
   background: #c6efff36;
 }
 
-.genome-page .hint,
-.legend-card p {
+.genome-page .hint {
   margin: 0.55rem 0 0;
   color: var(--muted-text);
   font-size: 0.83rem;
@@ -322,13 +329,13 @@
   font-size: 0.8rem;
 }
 
-.genome-page :is(.legend-card, .data-sources) {
+.genome-page .data-sources {
   margin-top: 1rem;
   padding: 0.85rem 0 0;
   border-top: 1px solid var(--panel-border);
 }
 
-:is(.legend-card, .data-sources) h3 {
+.data-sources h3 {
   margin: 0;
   font-size: 0.88rem;
 }
@@ -404,3 +411,43 @@
     outline: 2px solid Highlight;
   }
 }
+
+#figure-tools {
+  margin: 0.7rem 0;
+  color: var(--secondary-text);
+}
+#figure-tools summary {
+  cursor: pointer;
+  width: fit-content;
+  font-weight: 600;
+}
+#figure-tools fieldset {
+  margin: .6rem 0 0;
+  min-width: 0;
+  padding: .8rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 1rem;
+}
+.figure-actions, .figure-colors label {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+.figure-colors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: .55rem;
+  margin: 1rem 0;
+}
+.figure-colors input {
+  cursor: pointer;
+  width: 2.2rem;
+  height: 1.8rem;
+  padding: 1px;
+  background: transparent;
+  border: 1px solid var(--panel-border);
+  border-radius: .4rem;
+}
+#figure-tools button:disabled { opacity: .55; cursor: default; }
+#figure-tools [role=status]:empty { display: none; }

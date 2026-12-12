@@ -163,3 +163,9 @@
     writing-mode: vertical-rl;
   }
 }
+
+#hic-archive-link {
+  margin-top: 0.85rem;
+  color: var(--accent-text);
+  white-space: normal;
+}

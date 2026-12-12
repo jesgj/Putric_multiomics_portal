@@ -1,3 +1,4 @@
+import { bindFigureControls, readColors, setPlotStyle } from "./genome-export.js";
 import { embed } from "@genome-spy/core";
 import "./portal.css";
 import "./genome-browser.css";
@@ -247,23 +248,18 @@ async function main() {
     return assetUrl(`${directory}/${file}`);
   };
   must("#genome-data-sources").hidden = !study;
+  const colors = readColors(query);
+  setPlotStyle(elements.container, colors);
   const spec = study ? studyGenomeSpec(trackUrl, replicates, perTrackAtac, selectedRna, {
-    atac, wgbs, selectedAnnotations, meanAtacFromReplicates,
+    colors, atac, wgbs, selectedAnnotations, meanAtacFromReplicates,
   }) : trackUrl("spec.json");
   const example = study ? "mikado.scaffold_1G17 or SPG7" : "GENE_A or peak_1";
-  const label = study ? "Physalia utriculus · Dec23" : "Synthetic demo";
+  const label = study ? "Physalia utriculus · Genome v1.0" : "Synthetic demo";
   document.title = `${label} · Genome browser`;
   must("#assembly-label").textContent = label;
   must("#study-description").textContent = study
-    ? ["Dec23 reference and gene models", "strand-specific RNA-seq", ...(atac ? ["ATAC-seq"] : []), ...(wgbs ? ["WGBS"] : [])].join(" · ")
+    ? ["Reference genome and gene models", "strand-specific RNA-seq", ...(atac ? ["ATAC-seq"] : []), ...(wgbs ? ["WGBS"] : [])].join(" · ")
     : "Synthetic gene models, ATAC peaks, and WGBS signal.";
-  const atacScaleDescription = perTrackAtac ? "an independent RPGC scale for each track" : "a shared RPGC scale";
-  must("#track-key").textContent = study ? [
-    atac && `Blue shows ${replicates ? "" : "mean "}ATAC signal on ${atacScaleDescription}, and mint shows ${replicates ? "called" : "shared"} peaks.`,
-    selectedRna.length && `Gold and pink show ${replicates ? "" : "mean "}forward and reverse RNA-seq coverage (CPM) on a shared y scale across RNA tracks.`,
-    wgbs && (replicates ? "Lavender shows CpG methylation (0–1)." : "Lavender shows mean methylation at CpGs measured in both replicates (0–1)."),
-  ].filter(Boolean).join(" ") || "No signal tracks are selected." : "The demo shows synthetic gene models, called peaks, and DNA methylation signal.";
-  must("#gene-start-key").hidden = !study;
   elements.locusInput.placeholder = study ? studyLocus : "chr1:1-500";
   elements.featureInput.placeholder = study ? "SPG7" : "GENE_A";
   if (study) must('label[for="feature-query"]').textContent = "Gene ID or name";
@@ -406,6 +402,7 @@ async function main() {
     }
     if (study) {
       const tracks = new URLSearchParams({ locus });
+      if (query.has("colors")) tracks.set("colors", query.get("colors"));
       if (query.get("atac") === "0") tracks.set("atac", "0");
       if (query.get("wgbs") === "0") tracks.set("wgbs", "0");
       if (perTrackAtac) tracks.set("atacScale", "per-track");
@@ -617,6 +614,10 @@ async function main() {
     }
   }
 
+  bindFigureControls(api, colors, study, () => {
+    const domain = scale.getComplexDomain();
+    return contigForDomain(domain, chromSizes) === "*" ? "*" : formatDomain(domain, chromSizes);
+  });
   api.dataLoading.subscribe(updateTrackStatus);
   updateTrackStatus();
 

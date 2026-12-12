@@ -49,8 +49,8 @@ function studyAnnotationTrack(assetUrl, { id, title, color, file }) {
   };
 }
 
-function rnaTracks(assetUrl, structure, replicates) {
-  return [["fwd", "forward", "#eab978"], ["rev", "reverse", "#f0a8c0"]].flatMap(([strand, label, color]) => {
+function rnaTracks(assetUrl, structure, replicates, colors) {
+  return [["fwd", "forward", colors.fwd ?? "#eab978"], ["rev", "reverse", colors.rev ?? "#f0a8c0"]].flatMap(([strand, label, color]) => {
     const urls = [1, 2].map((replicate) =>
       assetUrl(`RNAseq_${structure}_${replicate}.${strand}.bw`)
     );
@@ -83,7 +83,7 @@ function locusEncoding(start, end) {
   };
 }
 
-export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, selectedRna = [], { atac = true, wgbs = true, meanAtacFromReplicates = false, selectedAnnotations = [] } = {}) {
+export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, selectedRna = [], { atac = true, wgbs = true, meanAtacFromReplicates = false, colors = {}, selectedAnnotations = [] } = {}) {
   const atacTracks = replicates ? studySamples : atacConditions;
   const wgbsTracks = replicates ? wgbsSamples : wgbsConditions;
   const bedEncoding = locusEncoding("chromStart", "chromEnd");
@@ -124,7 +124,7 @@ export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, sele
     vconcat: [
       {
         name: "reference",
-        title: "Dec23 reference sequence (zoom in to see bases)",
+        title: "Physalia_utriculus.genome.v1.0.fasta",
         height: 18,
         data: { lazy: { type: "indexedFasta", url: assetUrl("reference.fa"), indexUrl: assetUrl("reference.fa.fai"), windowSize: 600 } },
         transform: [
@@ -145,7 +145,7 @@ export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, sele
       },
       {
         name: "gene-models",
-        title: "Mikado / Augustus gene models and exons",
+        title: "Physalia_utriculus.annotation.v1.0.gff3",
         height: 28,
         data: { lazy: { type: "bigbed", url: assetUrl("genes.bb") } },
         layer: [
@@ -156,7 +156,7 @@ export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, sele
             ],
             mark: {
               type: "arrow",
-              color: "#a8deee",
+              color: colors.genes ?? "#a8deee",
               size: 1.25,
               headShape: "open",
               headWidth: 6,
@@ -174,11 +174,11 @@ export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, sele
               tooltip: [...tooltips, { field: "strand", title: "Strand" }],
             },
           },
-          annotation("exons", "#d2e9f1", 14),
+          annotation("exons", colors.exons ?? "#d2e9f1", 14),
         ],
       },
       ...studyAnnotations.filter(({ id }) => selectedAnnotations.includes(id))
-        .map((track) => studyAnnotationTrack(assetUrl, track)),
+        .map((track) => studyAnnotationTrack(assetUrl, { ...track, color: colors[track.id] ?? track.color })),
       ...(atac ? [{
         name: "atac",
         spacing: 7,
@@ -208,7 +208,7 @@ export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, sele
               data: { lazy: signal },
               layer: [
                 {
-                  mark: { type: "rect", color: "#82c7ed" },
+                  mark: { type: "rect", color: colors.atac ?? "#82c7ed" },
                   encoding: {
                     ...locusEncoding("start", "end"),
                     y: {
@@ -235,7 +235,7 @@ export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, sele
               name: `peaks_${sample}`,
               height: 12,
               data: { lazy: { type: "bigbed", url: assetUrl(`ATAC_${sample}${replicates ? "" : "_shared"}.bb`) } },
-              mark: { type: "rect", color: "#a5f4de", minWidth: 1 },
+              mark: { type: "rect", color: colors.peaks ?? "#a5f4de", minWidth: 1 },
               encoding: {
                 ...bedEncoding,
                 tooltip: replicates ? [
@@ -254,7 +254,7 @@ export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, sele
       ...(() => {
         const tracks = rnaStructures
           .filter((structure) => selectedRna.includes(structure))
-          .flatMap((structure) => rnaTracks(assetUrl, structure, replicates));
+          .flatMap((structure) => rnaTracks(assetUrl, structure, replicates, colors));
         if (!tracks.length) return [];
         return [{
           name: "rna",
@@ -280,7 +280,7 @@ export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, sele
             url: assetUrl(`wgbs-index/${sample.split("_")[0]}.json`),
             ...(replicates && { sample }),
           } },
-          mark: { type: "rect", color: "#c5b4ff", minWidth: 1 },
+          mark: { type: "rect", color: colors.wgbs ?? "#c5b4ff", minWidth: 1 },
           encoding: {
             ...locusEncoding("start", "end"),
             y: {

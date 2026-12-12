@@ -130,7 +130,7 @@ async function getStudyMap() {
   if (/^E-MTAB-\d+$/.test(accession)) {
     const link = document.querySelector("#hic-archive-link");
     link.href = `https://www.ebi.ac.uk/biostudies/arrayexpress/studies/${accession}`;
-    link.textContent = `ArrayExpress · ${accession}`;
+    link.textContent = `Data source · ArrayExpress · ${accession} ↗`;
     link.hidden = false;
   }
   // In development, prefer the local study matrix when the Vite build

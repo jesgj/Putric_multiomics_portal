@@ -328,12 +328,6 @@ button.viewer-link {
   cursor: pointer;
 }
 
-.hic-page .archive-link:not([hidden]) {
-  display: inline-block;
-  margin-top: 0.9rem;
-  color: #d3e9f3;
-  font-size: 0.85rem;
-}
 
 .atlas-home .viewer-link:hover,
 .atlas-home .viewer-link:focus-visible {
@@ -342,7 +336,6 @@ button.viewer-link {
 }
 
 .atlas-home .viewer-link:focus-visible,
-.atlas-home .archive-link:focus-visible,
 .atlas-home .art-credit a:focus-visible,
 .motion-toggle:focus-visible {
   outline: 2px solid var(--focus-ring);
