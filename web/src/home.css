@@ -50,11 +50,11 @@ h1 {
 
 h1 span {
   display: block;
-  font: 600 .78rem/1.5 system-ui, sans-serif;
+  font: 600 clamp(.875rem, 1.5vw, 1.375rem)/1.5 system-ui, sans-serif;
   text-transform: uppercase;
   letter-spacing: .24em;
   color: #b6e4ff;
-  margin-bottom: .8rem;
+  margin-top: .8rem;
 }
 
 .intro {

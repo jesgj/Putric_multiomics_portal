@@ -3,17 +3,16 @@ import common from "./ocean.glsl?raw";
 import vertex from "./ocean.vert?raw";
 import fragment from "./ocean.frag?raw";
 
-// Normalized scene coordinates. The two profiles below use source pixels
-// (1672 × 941). Sample the near waterline every 1/32 of the image width
+// Normalized scene coordinates. The profiles below use source pixels (1672 × 941).
+// Sample the near waterline and distant horizon every 1/32 of the image width,
 // and the float contact every 1/8 of the span between its tips.
 const blue = {
   line: [364, 363, 367, 367, 365, 359, 354, 354, 358, 360, 363, 365, 366, 364, 358, 352, 348, 348, 351, 353, 354, 354, 355, 354, 353, 354, 357, 356, 354, 352, 349, 348, 348],
+  horizon: [317, 319, 320, 322, 323, 325, 324, 328, 332, 332, 329, 326, 326, 327, 327, 325, 327, 328, 322, 325, 324, 325, 323, 321, 318, 318, 320, 315, 308, 305, 302, 298, 301],
   tips: [998, 1441],
   contact: [327, 336, 333, 333, 335, 337, 339, 341, 339],
   water: [0.729, 0.377, 0.137, 1],
-  sky: [0.066, 1],
-  crest: [0.708, 0.313, 0.118, 0.089],
-  bladder: [0.735, 0.354, 0.14, 0.108],
+  sailBox: [984 / 1672, 212 / 941, 472 / 1672, 148 / 941],
   shadow: [0.648, 0.748],
   source: [0.712, 0.088],
 };
@@ -40,6 +39,18 @@ function programFor(gl) {
   return program;
 }
 
+function createTexture(gl, unit, mipmap) {
+  const tex = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0 + unit);
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mipmap ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  for (const axis of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) {
+    gl.texParameteri(gl.TEXTURE_2D, axis, gl.CLAMP_TO_EDGE);
+  }
+  return tex;
+}
+
 export function animateOcean(image, toggle) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const canvas = document.createElement("canvas");
@@ -53,6 +64,16 @@ export function animateOcean(image, toggle) {
 
   const swell = createSwell();
   let uniforms;
+  let textures;
+
+  const baseSrc = image.currentSrc || image.src;
+  const skyImage = new Image();
+  skyImage.decoding = "async";
+  skyImage.src = new URL("physalia-sky.webp", baseSrc).href;
+
+  const maskImage = new Image();
+  maskImage.decoding = "async";
+  maskImage.src = new URL("physalia-sail-mask.png", baseSrc).href;
 
   function initGl() {
     const program = programFor(gl);
@@ -61,6 +82,9 @@ export function animateOcean(image, toggle) {
     const maxPoint = Math.min(48, pointRange ? pointRange[1] : 48);
 
     uniforms = {
+      photo: gl.getUniformLocation(program, "photo"),
+      skyPlate: gl.getUniformLocation(program, "skyPlate"),
+      sailMask: gl.getUniformLocation(program, "sailMask"),
       waves: gl.getUniformLocation(program, "waves[0]"),
       pose: gl.getUniformLocation(program, "pose"),
       camera: gl.getUniformLocation(program, "camera"),
@@ -70,23 +94,25 @@ export function animateOcean(image, toggle) {
       maxPointSize: gl.getUniformLocation(program, "maxPointSize"),
       time: gl.getUniformLocation(program, "time"),
       scene: gl.getUniformLocation(program, "scene"),
-      skyLimits: gl.getUniformLocation(program, "skyLimits"),
-      crest: gl.getUniformLocation(program, "crest"),
-      bladder: gl.getUniformLocation(program, "bladder"),
+      sailBox: gl.getUniformLocation(program, "sailBox"),
       shadow: gl.getUniformLocation(program, "shadow"),
       line: gl.getUniformLocation(program, "waterline[0]"),
+      horizon: gl.getUniformLocation(program, "horizonLine[0]"),
       tips: gl.getUniformLocation(program, "tips"),
       contact: gl.getUniformLocation(program, "contactLine[0]"),
       source: gl.getUniformLocation(program, "source"),
     };
 
     gl.uniform1f(uniforms.maxPointSize, maxPoint);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    for (const axis of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) {
-      gl.texParameteri(gl.TEXTURE_2D, axis, gl.CLAMP_TO_EDGE);
-    }
+    gl.uniform1i(uniforms.photo, 0);
+    gl.uniform1i(uniforms.skyPlate, 1);
+    gl.uniform1i(uniforms.sailMask, 2);
+
+    textures = {
+      photo: createTexture(gl, 0, true),
+      skyPlate: createTexture(gl, 1, true),
+      sailMask: createTexture(gl, 2, false),
+    };
   }
 
   initGl();
@@ -131,18 +157,37 @@ export function animateOcean(image, toggle) {
   }
 
   function upload() {
-    if (!image.naturalWidth || gl.isContextLost()) return;
+    if (
+      !image.naturalWidth ||
+      !skyImage.naturalWidth ||
+      !maskImage.naturalWidth ||
+      gl.isContextLost()
+    ) {
+      return;
+    }
+
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, textures.photo);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
     gl.generateMipmap(gl.TEXTURE_2D);
+
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, textures.skyPlate);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, skyImage);
+    gl.generateMipmap(gl.TEXTURE_2D);
+
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, textures.sailMask);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, maskImage);
+
     gl.uniform1fv(uniforms.line, blue.line);
+    gl.uniform1fv(uniforms.horizon, blue.horizon);
     gl.uniform2fv(uniforms.tips, blue.tips);
     gl.uniform1fv(uniforms.contact, blue.contact);
-    gl.uniform4fv(uniforms.crest, blue.crest);
-    gl.uniform4fv(uniforms.bladder, blue.bladder);
+    gl.uniform4fv(uniforms.sailBox, blue.sailBox);
     gl.uniform2fv(uniforms.shadow, blue.shadow);
     gl.uniform2fv(uniforms.source, blue.source);
     gl.uniform4fv(uniforms.scene, blue.water);
-    gl.uniform2fv(uniforms.skyLimits, blue.sky);
     if (canvas.height) gl.uniform1f(uniforms.height, canvas.height);
     ready = true;
     sync();
@@ -188,5 +233,7 @@ export function animateOcean(image, toggle) {
   });
 
   image.addEventListener("load", upload);
-  if (image.complete && image.naturalWidth) upload();
+  skyImage.addEventListener("load", upload);
+  maskImage.addEventListener("load", upload);
+  upload();
 }

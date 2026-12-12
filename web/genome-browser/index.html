@@ -113,25 +113,29 @@
               <a class="viewer-link" id="atac-scale-mode">Per-track scale</a>
               <span id="atac-scale-warning" role="status" hidden></span>
             </div>
-            <details id="figure-tools" hidden>
-              <summary>Colors &amp; export</summary>
-              <fieldset>
+            <div id="figure-tools" hidden>
+              <fieldset aria-label="Track appearance and downloads">
                 <div class="figure-actions">
-                  <strong>Download current view</strong>
-                  <button class="viewer-link" data-format="png">PNG</button>
-                  <button class="viewer-link" data-format="svg">SVG</button>
-                  <button class="viewer-link" data-format="pdf">PDF</button>
+                  <button class="viewer-link" id="toggle-colors" aria-expanded="false" aria-controls="track-palette">Track colors</button>
+                  <label class="plot-background"></label>
+                  <button class="viewer-link" id="apply-colors" hidden>Apply colors</button>
+                  <div class="figure-actions track-downloads">
+                    <strong>Download tracks</strong>
+                    <button class="viewer-link" data-format="png">PNG</button>
+                    <button class="viewer-link" data-format="pdf">PDF</button>
+                    <button class="viewer-link" data-format="svg">SVG</button>
+                  </div>
                 </div>
-                <p class="hint">PNG and PDF use a high-resolution image. SVG keeps labels editable and may embed dense layers as images.</p>
-                <div class="figure-colors"></div>
-                <div class="figure-actions">
-                  <button class="viewer-link" data-preset="2">Light preset</button>
-                  <button class="viewer-link" data-preset="1">Reset colors</button>
-                  <button class="viewer-link" id="apply-colors" disabled>Apply colors</button>
+                <div id="track-palette" hidden>
+                  <div class="figure-colors"></div>
+                  <div class="figure-actions">
+                    <button class="viewer-link" data-preset="2">Light preset</button>
+                    <button class="viewer-link" data-preset="1">Reset colors</button>
+                  </div>
                 </div>
               </fieldset>
               <p role="status"></p>
-            </details>
+            </div>
             <div
               id="genome-view"
               class="genome-view"

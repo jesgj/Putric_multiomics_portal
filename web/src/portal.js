@@ -21,9 +21,10 @@ async function loadAtlasConfig() {
   }
 
   const config = await response.json();
-  releaseStatus.textContent = config.release
-    ? `Release: ${config.release}`
-    : "Study release in preparation.";
+  if (config.release) {
+    releaseStatus.textContent = `Release: ${config.release}`;
+    releaseStatus.hidden = false;
+  }
 
   if (config.hicMapUrl) showHicLink();
 
@@ -41,6 +42,7 @@ async function loadAtlasConfig() {
 loadAtlasConfig().catch((error) => {
   console.error(error);
   releaseStatus.textContent = "Atlas configuration could not be loaded.";
+  releaseStatus.hidden = false;
 });
 
 const allowReflection = matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)");

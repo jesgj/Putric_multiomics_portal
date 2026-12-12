@@ -15,17 +15,35 @@ uniform vec4 waves[NUM_WAVES]; // (kx, kz, amplitude, phase - omega*time)
 uniform vec4 pose;             // surge, heave, pitch, elastic bladder flex
 uniform vec3 camera;           // bob parallax, rigid roll, rigid pitch
 uniform float waterline[33];
+uniform float horizonLine[33];
 
-// Smooth Catmull-Rom interpolation of the dome-port waterline profile (pixels).
+// Smooth Catmull-Rom interpolation of 33-point horizontal profiles (pixels).
+float catmullRom(float a, float b, float c, float d, float f) {
+  return b + 0.5 * f * ((c - a) + f * ((2.0 * a - 5.0 * b + 4.0 * c - d) + f * (3.0 * (b - c) + d - a)));
+}
+
 float lineHeight(float u) {
   float index = clamp(u * 32.0, 0.0, 31.9999);
   int i = int(index);
-  float f = fract(index);
-  float a = waterline[max(0, i - 1)];
-  float b = waterline[i];
-  float c = waterline[i + 1];
-  float d = waterline[min(32, i + 2)];
-  return b + 0.5 * f * ((c - a) + f * ((2.0 * a - 5.0 * b + 4.0 * c - d) + f * (3.0 * (b - c) + d - a)));
+  return catmullRom(
+    waterline[max(0, i - 1)],
+    waterline[i],
+    waterline[i + 1],
+    waterline[min(32, i + 2)],
+    fract(index)
+  );
+}
+
+float horizonHeight(float u) {
+  float index = clamp(u * 32.0, 0.0, 31.9999);
+  int i = int(index);
+  return catmullRom(
+    horizonLine[max(0, i - 1)],
+    horizonLine[i],
+    horizonLine[i + 1],
+    horizonLine[min(32, i + 2)],
+    fract(index)
+  );
 }
 
 // Exact sRGB <-> linear light conversions with gentle filmic highlight shoulder.

@@ -1,15 +1,17 @@
 uniform sampler2D photo;
-uniform vec2 skyLimits;
+uniform sampler2D skyPlate;
+uniform sampler2D sailMask;
+uniform vec4 sailBox;      // (u0, v0, uWidth, vHeight) of sailMask in photo UV space
 in vec2 uv;
 flat in vec3 radiance;
 flat in vec4 optics; // focus, isBubble, orientationPhase, bokehFactor
 out vec4 pixel;
 
-uniform vec4 crest;      // ellipse enclosing the raised portion of the sail
-uniform vec4 bladder;    // ellipse enclosing the lower float
 uniform float contactLine[9];
 uniform vec2 tips;
 uniform vec2 trail[25];
+
+const float SKY_PLATE_HEIGHT = 368.0;
 
 // Gravity-capillary dispersion consistent with swell.js (G_EFF = 1.25, SIGMA_EFF = 4.5e-5).
 vec3 wave(vec2 p, vec2 k, float amplitude, float phase) {
@@ -19,41 +21,70 @@ vec3 wave(vec2 p, vec2 k, float amplitude, float phase) {
   return amplitude * vec3(sin(angle), k * cos(angle));
 }
 
-// Perspective-layered cloud drift in rigid camera coordinates (subtle stride avoids ghosting).
-vec3 sky(vec2 p, float mask) {
-  float a = fract(time / 34.0);
-  float b = fract(a + 0.5);
-  float altitude = clamp((scene.y - p.y) / max(scene.y, 0.01), 0.0, 1.0);
+float contactHeight(float pxX) {
+  float along = clamp((pxX - tips.x) / (tips.y - tips.x), 0.0, 1.0);
+  int i = min(7, int(8.0 * along));
+  return mix(contactLine[i], contactLine[i + 1], 8.0 * along - float(i));
+}
+
+float sampleSailMask(vec2 uvPos) {
+  vec2 localUv = (uvPos - sailBox.xy) / sailBox.zw;
+  if (localUv.x <= 0.0 || localUv.x >= 1.0 || localUv.y <= 0.0 || localUv.y >= 1.0) {
+    return 0.0;
+  }
+  return texture(sailMask, localUv).r;
+}
+
+vec3 sampleSkyPlate(vec2 uvPos) {
+  vec2 plateUv = vec2(clamp(uvPos.x, 0.0, 1.0), clamp(uvPos.y * (941.0 / SKY_PLATE_HEIGHT), 0.0, 1.0));
+  return toLinear(texture(skyPlate, plateUv).rgb);
+}
+
+// Perspective-layered cloud drift in rigid camera coordinates from the clean inpainted sky plate.
+// Completely decoupled from Physalia motion so clouds never deform around the sail.
+vec3 sampleSky(vec2 p, vec2 dpDx, vec2 dpDy) {
+  float hY = horizonHeight(p.x) / 941.0;
+  float altitude = clamp((hY - p.y) / max(hY, 0.01), 0.0, 1.0);
+  float horizonFade = smoothstep(0.0, 0.045, hY - p.y);
+  float edgeFade = smoothstep(0.0, 0.07, p.x) * (1.0 - smoothstep(0.94, 1.0, p.x));
   // Higher overhead clouds travel slightly faster than distant horizon banks.
   float layerSpeed = mix(0.45, 1.15, altitude * altitude);
-  vec2 wind = vec2((0.032 + 0.009 * sin(11.0 * p.y)) * layerSpeed, -0.0035 * layerSpeed) * mask;
-  vec3 sampleA = toLinear(texture(photo, p - (a - 0.5) * wind).rgb);
-  vec3 sampleB = toLinear(texture(photo, p - (b - 0.5) * wind).rgb);
+  float a = fract(time / 34.0);
+  float b = fract(a + 0.5);
+  vec2 wind = vec2((0.032 + 0.009 * sin(11.0 * p.y)) * layerSpeed, -0.0035 * layerSpeed)
+            * horizonFade * edgeFade;
+
+  vec2 uvA = p - (a - 0.5) * wind;
+  vec2 uvB = p - (b - 0.5) * wind;
+  // Keep sky samples strictly above the ocean horizon in skyPlate coordinates.
+  float scaleY = 941.0 / SKY_PLATE_HEIGHT;
+  float maxVA = (horizonHeight(uvA.x) - 1.5) / SKY_PLATE_HEIGHT;
+  float maxVB = (horizonHeight(uvB.x) - 1.5) / SKY_PLATE_HEIGHT;
+  vec2 skyDx = vec2(dpDx.x, dpDx.y * scaleY);
+  vec2 skyDy = vec2(dpDy.x, dpDy.y * scaleY);
+  vec3 sampleA = toLinear(textureGrad(skyPlate, vec2(clamp(uvA.x, 0.0, 1.0), clamp(uvA.y * scaleY, 0.0, maxVA)), skyDx, skyDy).rgb);
+  vec3 sampleB = toLinear(textureGrad(skyPlate, vec2(clamp(uvB.x, 0.0, 1.0), clamp(uvB.y * scaleY, 0.0, maxVB)), skyDx, skyDy).rgb);
   float blend = smoothstep(0.0, 1.0, abs(2.0 * a - 1.0));
   return mix(sampleA, sampleB, blend);
 }
 
-float outsideFloat(vec2 point, vec4 ellipse) {
-  return smoothstep(0.96, 1.18, length((point - ellipse.xy) / ellipse.zw));
-}
-
 // Air-water interface optics in linear light: capillary waves, Fresnel reflection,
 // Snell's window underside TIR, subtle meniscus chromatic dispersion, and glints.
-vec3 interfaceLight(vec2 q, vec3 sea, float relativeHeight) {
+vec3 interfaceLight(vec2 q, vec3 sea, float relativeHeight, float disoccluded) {
   vec2 size = vec2(1672.0, 941.0);
   vec2 px = q * size;
   float edge = lineHeight(q.x);
-  float along = clamp((px.x - tips.x) / (tips.y - tips.x), 0.0, 1.0);
-  int i = min(7, int(8.0 * along));
-  float base = mix(contactLine[i], contactLine[i + 1], 8.0 * along - float(i));
+  float horizonPx = horizonHeight(q.x);
+  float base = contactHeight(px.x);
   float span = smoothstep(tips.x - 5.0, tips.x + 9.0, px.x)
              * (1.0 - smoothstep(tips.y - 9.0, tips.y + 5.0, px.x));
 
   float distanceToLip = px.y - edge;
   // Perspective foreshortening across the receding surface ribbon toward the horizon.
+  // +z points toward the horizon and -z toward the camera, matching swell.js and ocean.vert.
   float surfaceDist = distanceToLip < 0.0
-    ? -0.0042 * (-distanceToLip) * (1.0 + 0.022 * (-distanceToLip))
-    : 0.0038 * distanceToLip;
+    ? 0.0042 * (-distanceToLip) * (1.0 + 0.022 * (-distanceToLip))
+    : -0.0038 * distanceToLip;
   vec2 pos = vec2(q.x * aspect, surfaceDist);
   // Gentle wave-on-wave phase advection by the underlying swell.
   pos.x += 0.0028 * sin(dot(pos, vec2(11.0, 15.0)) - 1.45 * time);
@@ -67,8 +98,10 @@ vec3 interfaceLight(vec2 q, vec3 sea, float relativeHeight) {
               + wave(pos, vec2(-215.0, 132.0), 0.000055, 4.9)
               + wave(pos, vec2(280.0, -95.0), 0.000032, 2.7);
 
+  // Keep surface optics strictly on the water below the true ocean-sky horizon.
+  float onWater = smoothstep(horizonPx, horizonPx + 7.0, px.y);
   float pin = mix(1.0, smoothstep(0.0, max(5.0, edge - base), px.y - base), span);
-  float nearEdge = 1.0 - smoothstep(6.0, 44.0, abs(distanceToLip));
+  float nearEdge = (1.0 - smoothstep(6.0, 44.0, abs(distanceToLip))) * onWater;
 
   // Constrain relative lip motion where the exposed ribbon between float and dome is thin.
   float travel = min(5.5, max(1.2, 0.24 * (edge - base)));
@@ -90,12 +123,15 @@ vec3 interfaceLight(vec2 q, vec3 sea, float relativeHeight) {
   vec2 refractShift = vec2(-n.x * 18.0, -n.y * 10.0) * below;
   vec2 baseSample = samplePx + refractShift;
   vec2 disp = refractShift * 0.045;
-  vec3 color = vec3(
+  vec3 photoColor = vec3(
     texture(photo, (baseSample - disp) / size).r,
     texture(photo, baseSample / size).g,
     texture(photo, (baseSample + disp) / size).b
   );
-  color = toLinear(color);
+  vec3 color = toLinear(photoColor);
+  if (disoccluded > 0.0) {
+    color = mix(color, sampleSkyPlate(baseSample / size), disoccluded);
+  }
 
   // Compressed, wave-broken Fresnel reflection of the translucent sail & storm sky.
   float mirror = mix(edge - 24.0, base, span);
@@ -114,7 +150,7 @@ vec3 interfaceLight(vec2 q, vec3 sea, float relativeHeight) {
   float endDistance = min(abs(px.x - tips.x), abs(px.x - tips.y));
   float rim = px.y - base + 3.0 * exp(-endDistance * 0.16);
   float highlight = span * shaft(rim, 1.55) * (0.045 + 0.20 * sparkle);
-  vec3 skyLight = toLinear(texture(photo, vec2(clamp(q.x - 0.06 * n.x, 0.02, 0.98), max(0.03, source.y + 0.05))).rgb);
+  vec3 skyLight = sampleSkyPlate(vec2(clamp(q.x - 0.06 * n.x, 0.02, 0.98), max(0.03, source.y + 0.05)));
   color += (skyLight + vec3(0.04, 0.07, 0.10)) * highlight * (1.0 - color * 0.7);
 
   // Specular sun/cloud-gap glints on facets tilted toward the sky break.
@@ -170,108 +206,154 @@ void main() {
   // Rigid camera roll & pitch apply uniformly to sky, horizon, and ocean (zero horizon seam).
   vec2 camWorld = applyCameraRig(frame);
 
-  // Depth-dependent vertical bob parallax: 0 at distant sky/horizon, full in water & foreground.
-  float bobWeight = smoothstep(0.322, 0.384, camWorld.y);
-  vec2 p = camWorld + vec2(0.0, camera.x * bobWeight);
+  float horizonY = horizonHeight(camWorld.x) / 941.0;
+  float waterlineY0 = lineHeight(camWorld.x) / 941.0;
+  float camPxX = camWorld.x * 1672.0;
+  float floatSpan = smoothstep(tips.x - 18.0, tips.x + 12.0, camPxX)
+                  * (1.0 - smoothstep(tips.y - 12.0, tips.y + 18.0, camPxX));
+  float contactY0 = contactHeight(camPxX) / 941.0;
 
-  vec2 rel = vec2((p.x - pivot.x) * aspect, p.y - pivot.y);
-  vec2 shifted = rel - pose.xy;
+  // Depth-dependent vertical bob parallax: 0 at distant sky & horizon, 1 at foreground water & float.
+  float bobEndY = mix(waterlineY0, contactY0, floatSpan);
+  float waterBob = smoothstep(horizonY, max(horizonY + 0.008, bobEndY), camWorld.y);
+  vec2 p = camWorld + vec2(0.0, camera.x * waterBob);
+
+  // Foreground Physalia float is at uniform focal depth (z = 1): full camera bob with zero vertical stretch.
+  vec2 pFloat = camWorld + vec2(0.0, camera.x);
+  vec2 relFloat = vec2((pFloat.x - pivot.x) * aspect, pFloat.y - pivot.y);
+  vec2 shiftedFloat = relFloat - pose.xy;
 
   // Exact 2D inverse rotation for the floating colony.
   float cp = cos(pose.z);
   float sp = sin(pose.z);
-  vec2 local = vec2(shifted.x * cp + shifted.y * sp, -shifted.x * sp + shifted.y * cp);
+  vec2 local = vec2(shiftedFloat.x * cp + shiftedFloat.y * sp, -shiftedFloat.x * sp + shiftedFloat.y * cp);
 
+  // Subtle organic hydrostatic/wind flexing on the thin gas-filled pneumatophore crest.
+  float sailHeight = clamp(-local.y / 0.14, 0.0, 1.0);
+  float flexMask = sailHeight * sailHeight * (1.0 - smoothstep(0.14, 0.22, -local.y));
+  local.x -= pose.w * flexMask * 0.42;
+  local.y += pose.w * flexMask * 0.12 * clamp(local.x / 0.22, -1.0, 1.0);
+  vec2 qRigid = pivot + local / vec2(aspect, 1.0);
+
+  // Evaluate exact anti-aliased sail foreground mask down to the wet contact rim.
+  float sailBasePx = contactHeight(qRigid.x * 1672.0);
+  float aboveContact = 1.0 - smoothstep(sailBasePx + 1.0, sailBasePx + 9.0, qRigid.y * 941.0);
+  float sailAlpha = sampleSailMask(qRigid) * aboveContact;
+
+  // Precompute screen-space UV gradients outside branches for seamless mipmap selection.
+  vec2 dCamDx = dFdx(camWorld);
+  vec2 dCamDy = dFdy(camWorld);
+  vec2 dRigidDx = dFdx(qRigid);
+  vec2 dRigidDy = dFdy(qRigid);
+
+  // Layer 1: Background (clean drifting sky above horizon; wavy ocean & submerged column below).
+  vec2 rel = vec2((p.x - pivot.x) * aspect, p.y - pivot.y);
+  vec2 shifted = rel - pose.xy;
   float offshore = smoothstep(scene.z * aspect, scene.z * aspect + 0.135, abs(shifted.x));
   vec3 sea = swell(vec2(shifted.x, 0.0));
   float rigid = pose.y + shifted.x * sp;
   float contact = mix(rigid, sea.x, offshore);
   float h = rel.y - contact;
 
-  // Subtle organic hydrostatic/wind flexing on the thin gas-filled pneumatophore crest.
-  float sailHeight = clamp(-local.y / 0.14, 0.0, 1.0);
-  float flexMask = (1.0 - offshore) * sailHeight * sailHeight * (1.0 - smoothstep(0.14, 0.22, -local.y));
-  local.x -= pose.w * flexMask * 0.42;
-  local.y += pose.w * flexMask * 0.12 * clamp(local.x / 0.22, -1.0, 1.0);
+  vec3 color;
+  float skyWeight = 1.0 - smoothstep(horizonY - 0.0025, horizonY + 0.0025, camWorld.y);
 
-  float surface = 1.0 - smoothstep(0.032, 0.135, abs(h));
-  float body = (1.0 - offshore) * (1.0 - smoothstep(0.155, 0.24, -h)) * (1.0 - smoothstep(0.065, 0.175, h));
+  if (skyWeight >= 0.999) {
+    // Pure sky region: never warped by float or wave displacement.
+    color = sampleSky(camWorld, dCamDx, dCamDy);
+  } else {
+    // Water surface & submerged volume: anchor wave heave to 0 at the distant horizon.
+    float belowHorizon = smoothstep(horizonY, max(horizonY + 0.008, mix(horizonY, bobEndY, 0.78)), camWorld.y);
+    float surface = (1.0 - smoothstep(0.032, 0.135, max(h, 0.0))) * belowHorizon;
+    float bodyWater = (1.0 - offshore) * waterBob * (1.0 - smoothstep(0.065, 0.175, h));
 
-  vec2 qRigid = pivot + local / vec2(aspect, 1.0);
-  vec2 qWater = vec2(p.x, p.y - contact * surface);
-  vec2 q = mix(qWater, qRigid, body);
+    vec2 qWater = vec2(p.x, p.y - contact * surface);
+    vec2 q = mix(qWater, qRigid, bodyWater);
 
-  // Small anterior zooid tuft under the left nose rides with the float + delicate local sway.
-  if (h > 0.004 && h < 0.065 && shifted.x > -0.26 && shifted.x < -0.155) {
-    float tuftMask = (1.0 - smoothstep(0.025, 0.052, abs(shifted.x + 0.212)))
-                   * smoothstep(0.004, 0.018, h) * (1.0 - smoothstep(0.040, 0.065, h));
-    float tuftSway = 0.0022 * sin(1.8 * time + h * 32.0 + sea.y * 8.0);
-    q.x -= tuftMask * tuftSway / aspect;
-  }
+    // Small anterior zooid tuft under the left nose rides with the float + delicate local sway.
+    if (h > 0.004 && h < 0.065 && shifted.x > -0.26 && shifted.x < -0.155) {
+      float tuftMask = (1.0 - smoothstep(0.025, 0.052, abs(shifted.x + 0.212)))
+                     * smoothstep(0.004, 0.018, h) * (1.0 - smoothstep(0.040, 0.065, h));
+      float tuftSway = 0.0022 * sin(1.8 * time + h * 32.0 + sea.y * 8.0);
+      q.x -= tuftMask * tuftSway / aspect;
+    }
 
-  // Depth-tapered deformation mask for the main zooid cluster & slender fishing tentacle:
-  // wide across the clustered gonodendra (h < 0.18), tightly tapered around the 5px filament below
-  // so the swaying tentacle never bends the ocean background or sunbeams behind it.
-  float sDepth = clamp((rel.y - trail[0].y) / 0.59, 0.0, 1.0);
-  if (h > 0.008 && sDepth < 0.995) {
-    float index = clamp(sDepth * 24.0, 0.0, 23.9999);
-    int ti = int(index);
-    vec2 shift = mix(trail[ti], trail[ti + 1], fract(index));
+    // Depth-tapered deformation mask for the main zooid cluster & slender fishing tentacle:
+    // wide across the clustered gonodendra (h < 0.18), tightly tapered around the 5px filament below
+    // so the swaying tentacle never bends the ocean background or sunbeams behind it.
+    float sDepth = clamp((rel.y - trail[0].y) / 0.59, 0.0, 1.0);
+    if (h > 0.008 && sDepth < 0.995) {
+      float index = clamp(sDepth * 24.0, 0.0, 23.9999);
+      int ti = int(index);
+      vec2 shift = mix(trail[ti], trail[ti + 1], fract(index));
 
-    // Smoothly shift mask center from cluster centroid (-0.056) to filament (-0.074),
-    // tracking the deformed position so the filament never clips its own mask.
-    float taper = smoothstep(0.16, 0.34, sDepth);
-    float centerX = mix(-0.056, -0.074, taper) + shift.x;
-    float innerW = mix(0.072, 0.018, taper);
-    float outerW = mix(0.112, 0.048, taper);
-    float dist = abs(rel.x - centerX);
+      // Smoothly shift mask center from cluster centroid (-0.056) to filament (-0.074),
+      // tracking the deformed position so the filament never clips its own mask.
+      float taper = smoothstep(0.16, 0.34, sDepth);
+      float centerX = mix(-0.056, -0.074, taper) + shift.x;
+      float innerW = mix(0.072, 0.018, taper);
+      float outerW = mix(0.112, 0.048, taper);
+      float dist = abs(rel.x - centerX);
 
-    if (dist < outerW) {
-      float mask = (1.0 - smoothstep(innerW, outerW, dist)) * smoothstep(0.008, 0.088, h);
-      // Tiny secondary flutter on dangling translucent zooid fringes.
-      float flutter = (1.0 - taper) * 0.0014 * sin(2.3 * time + rel.y * 28.0 + rel.x * 16.0);
-      vec2 qTrail = p - (shift + vec2(flutter, 0.0)) / vec2(aspect, 1.0);
-      q = mix(q, qTrail, mask);
+      if (dist < outerW) {
+        float mask = (1.0 - smoothstep(innerW, outerW, dist)) * smoothstep(0.008, 0.088, h);
+        // Tiny secondary flutter on dangling translucent zooid fringes.
+        float flutter = (1.0 - taper) * 0.0014 * sin(2.3 * time + rel.y * 28.0 + rel.x * 16.0);
+        vec2 qTrail = p - (shift + vec2(flutter, 0.0)) / vec2(aspect, 1.0);
+        q = mix(q, qTrail, mask);
+      }
+    }
+
+    // If background sampling behind the displaced sail hits the static sail footprint (or its
+    // 2 px rim) above the water contact line, pull cleanly from the inpainted plate to avoid ghosting.
+    float qBasePx = contactHeight(q.x * 1672.0);
+    float rawMask = max(
+      sampleSailMask(q),
+      max(sampleSailMask(q + vec2(0.0, 2.5 / 941.0)), sampleSailMask(q + vec2(-2.5 / 1672.0, 0.0)))
+    );
+    float disoccluded = smoothstep(0.02, 0.28, rawMask)
+                      * (1.0 - smoothstep(qBasePx - 1.0, qBasePx + 6.0, q.y * 941.0));
+
+    color = toLinear(texture(photo, q).rgb);
+    if (disoccluded > 0.0) {
+      color = mix(color, sampleSkyPlate(q), disoccluded);
+    }
+
+    // Air-water interface ripples, Fresnel reflection, Snell's window TIR, and meniscus glints.
+    if (abs(h) < 0.115) {
+      float weight = 1.0 - smoothstep(0.090, 0.115, abs(h));
+      vec3 nearSea = swell(vec2(shifted.x, -0.115));
+      color = mix(color, interfaceLight(q, nearSea, 0.52 * (nearSea.x - contact), disoccluded), weight);
+    }
+
+    // Seamless blend right along the distant horizon line.
+    if (skyWeight > 0.0) {
+      color = mix(color, sampleSky(camWorld, dCamDx, dCamDy), skyWeight);
     }
   }
 
-  // Sample photo in linear light space for physically accurate optical blending.
-  vec3 color = toLinear(texture(photo, q).rgb);
+  // Layer 2: Composite rocking, flexing, specularly-lit Physalia sail cleanly over sky/background.
+  if (sailAlpha > 0.001) {
+    vec3 sailColor = toLinear(textureGrad(photo, qRigid, dRigidDx, dRigidDy).rgb);
 
-  // Air-water interface ripples, Fresnel reflection, Snell's window TIR, and meniscus glints.
-  if (abs(h) < 0.115) {
-    float weight = 1.0 - smoothstep(0.090, 0.115, abs(h));
-    vec3 nearSea = swell(vec2(shifted.x, -0.115));
-    color = mix(color, interfaceLight(q, nearSea, 0.52 * (nearSea.x - contact)), weight);
-  }
-
-  // Translucent pneumatophore specular response & upward water-caustic bounce light.
-  if (h < -0.012 && h > -0.165 && abs(shifted.x) < 0.25) {
-    float lum = dot(color, vec3(0.2126, 0.7152, 0.0722));
+    // Translucent pneumatophore specular response & upward water-caustic bounce light
+    // (applied strictly to the sail foreground so clouds are never tinted or brightened).
+    float lum = dot(sailColor, vec3(0.2126, 0.7152, 0.0722));
     float specSite = smoothstep(0.22, 0.82, lum);
-    // Estimate smooth curved dome normal across the ribbed bladder.
     vec2 dome = vec2(local.x / 0.23, clamp((-local.y - 0.045) / 0.10, -1.0, 1.0));
     vec3 nFloat = normalize(vec3(dome.x * 0.62 + pose.z * 1.6 + pose.w * 2.5, -0.55, 0.85 - dome.y * 0.25));
     vec3 toGap = normalize(vec3((source.x - pivot.x) * aspect - dome.x * 0.2, -0.35, 0.88));
     float specShift = dot(nFloat, toGap) - 0.78;
-    float upperFade = 1.0 - smoothstep(0.125, 0.165, -h);
-    color += color * specSite * clamp(specShift * 0.55, -0.14, 0.24) * upperFade;
+    float hFloat = relFloat.y - (pose.y + shiftedFloat.x * sp);
+    float upperFade = 1.0 - smoothstep(0.125, 0.165, -hFloat);
+    sailColor += sailColor * specSite * clamp(specShift * 0.55, -0.14, 0.24) * upperFade;
 
-    // Subtle upward caustic bounce reflected from the sparkling water surface onto the lower float.
-    float lowerRim = smoothstep(0.0, 0.025, -h) * (1.0 - smoothstep(0.032, 0.088, -h));
-    float bounceCurv = swellCurvature(vec2(shifted.x, -0.04));
-    float bounce = smoothstep(-0.15, 0.85, bounceCurv) * lowerRim * (0.25 + 0.75 * smoothstep(0.04, 0.45, color.b));
-    color += vec3(0.025, 0.105, 0.165) * bounce * 0.38;
-  }
+    float lowerRim = smoothstep(0.0, 0.025, -hFloat) * (1.0 - smoothstep(0.032, 0.088, -hFloat));
+    float bounceCurv = swellCurvature(vec2(shiftedFloat.x, -0.04));
+    float bounce = smoothstep(-0.15, 0.85, bounceCurv) * lowerRim * (0.25 + 0.75 * smoothstep(0.04, 0.45, sailColor.b));
+    sailColor += vec3(0.025, 0.105, 0.165) * bounce * 0.38;
 
-  // Composite drifting storm clouds in rigid camera coordinates (no horizon seam),
-  // using the displaced float silhouette `q` so there is no frozen cloud halo around the sail.
-  float altitude = pivot.y - camWorld.y;
-  if (altitude > skyLimits.x) {
-    float clearSky = outsideFloat(q, crest) * outsideFloat(q, bladder);
-    float background = smoothstep(skyLimits.x, skyLimits.x + 0.032, altitude) * clearSky;
-    float edgeFade = smoothstep(0.0, 0.07, camWorld.x) * (1.0 - smoothstep(skyLimits.y - 0.06, skyLimits.y, camWorld.x));
-    color = mix(color, sky(camWorld, background * edgeFade), background);
+    color = mix(color, sailColor, sailAlpha);
   }
 
   // Underwater volumetric god rays, wave-focused caustic sheets, and caustic shimmer on zooids.

@@ -89,7 +89,8 @@ URL to switch to the demo.
   contig. At spans above 1 Mb, the browser uses 1 Mb bin summaries from the JSON
   indexes; below that it reads the necessary byte ranges from the original
   bedGraphs.
-- **RNA-seq.** Gold and pink show forward and reverse strand coverage in CPM.
+- **RNA-seq.** RNA tracks start hidden unless the URL specifies a selection.
+  Gold and pink show forward and reverse strand coverage in CPM.
   The selected structures are grouped under one shared y scale by default, so a
   tall track in one structure is directly comparable with the others. The
   **RNA-seq structures** controls and **Apply** button update the selection. RNA

@@ -203,7 +203,7 @@ async function main() {
   const study = (isDev || import.meta.env.MODE === "study") && !query.has("demo");
   const replicates = query.has("replicates");
   const perTrackAtac = query.get("atacScale") === "per-track";
-  const requestedRna = query.has("rna") ? query.getAll("rna") : rnaStructures;
+  const requestedRna = query.getAll("rna");
   const selectedRna = rnaStructures.filter((structure) => requestedRna.includes(structure));
   const requestedAnnotations = query.getAll("annotation");
   const selectedAnnotations = studyAnnotations.filter(({ id }) =>
@@ -258,7 +258,7 @@ async function main() {
   document.title = `${label} · Genome browser`;
   must("#assembly-label").textContent = label;
   must("#study-description").textContent = study
-    ? ["Reference genome and gene models", "strand-specific RNA-seq", ...(atac ? ["ATAC-seq"] : []), ...(wgbs ? ["WGBS"] : [])].join(" · ")
+    ? ["Reference genome and gene models", ...(selectedRna.length ? ["strand-specific RNA-seq"] : []), ...(atac ? ["ATAC-seq"] : []), ...(wgbs ? ["WGBS"] : [])].join(" · ")
     : "Synthetic gene models, ATAC peaks, and WGBS signal.";
   elements.locusInput.placeholder = study ? studyLocus : "chr1:1-500";
   elements.featureInput.placeholder = study ? "SPG7" : "GENE_A";
@@ -407,7 +407,6 @@ async function main() {
       if (query.get("wgbs") === "0") tracks.set("wgbs", "0");
       if (perTrackAtac) tracks.set("atacScale", "per-track");
       for (const structure of selectedRna) tracks.append("rna", structure);
-      if (!selectedRna.length) tracks.set("rna", "");
       for (const id of selectedAnnotations) tracks.append("annotation", id);
       conditionLink.search = tracks.toString();
       tracks.set("replicates", "");
@@ -573,7 +572,6 @@ async function main() {
     const next = new URLSearchParams((replicates ? replicateLink : conditionLink).search);
     next.delete("rna");
     for (const structure of selection) next.append("rna", structure);
-    if (!selection.length) next.set("rna", "");
     next.delete("annotation");
     for (const id of annotations) next.append("annotation", id);
     if (atacAvailable) {

@@ -66,26 +66,34 @@ export function bindFigureControls(api, colors, study, currentLocus) {
   const panel = document.querySelector("#figure-tools");
   const fields = panel.querySelector(".figure-colors");
   const status = panel.querySelector("[role=status]");
+  const toggle = panel.querySelector("#toggle-colors");
+  const picker = panel.querySelector("#track-palette");
+  toggle.onclick = () => {
+    picker.hidden = !picker.hidden;
+    toggle.setAttribute("aria-expanded", String(!picker.hidden));
+  };
   const inputs = new Map();
   for (const key of study ? keys : keys.slice(0, 3)) {
-    const label = document.createElement("label");
+    const label = key === "background"
+      ? panel.querySelector(".plot-background")
+      : document.createElement("label");
     const input = document.createElement("input");
     input.type = "color";
     input.value = colors[key];
     inputs.set(key, input);
     label.append(input, palette[key][0]);
-    fields.append(label);
+    if (key !== "background") fields.append(label);
   }
 
   const apply = panel.querySelector("#apply-colors");
   const exports = panel.querySelectorAll("[data-format]");
   function updateButtons() {
     const dirty = [...inputs].some(([key, input]) => colors[key] !== input.value);
-    apply.disabled = !dirty;
+    apply.hidden = !dirty;
     for (const button of exports) button.disabled = dirty;
     status.textContent = dirty ? "Apply colors before downloading." : "";
   }
-  fields.addEventListener("input", updateButtons);
+  panel.addEventListener("input", updateButtons);
   for (const button of panel.querySelectorAll("[data-preset]")) {
     button.onclick = () => {
       for (const [key, input] of inputs) input.value = palette[key][button.dataset.preset];
@@ -112,9 +120,14 @@ export function bindFigureControls(api, colors, study, currentLocus) {
         // The custom sources debounce zoom requests by up to 450 ms. GenomeSpy's
         // interval readiness check can wait indefinitely for zoom-hidden layers.
         await new Promise(resolve => setTimeout(resolve, 500));
-        if (api.dataLoading.getSnapshot().some(source => source.status === "loading")) {
-          throw new Error("Tracks are still loading. Try again when ready.");
+        const deadline = performance.now() + 30000;
+        while (api.dataLoading.getSnapshot().some(source => source.status === "loading")) {
+          if (currentLocus() !== locus) throw new Error("View changed. Please download again.");
+          if (performance.now() >= deadline) throw new Error("Tracks are still loading. Try again when ready.");
+          status.textContent = "Waiting for tracks to load…";
+          await new Promise(resolve => setTimeout(resolve, 250));
         }
+        status.textContent = "Preparing " + format.toUpperCase() + "…";
         if (api.dataLoading.getSnapshot().some(source => source.status === "error")) {
           throw new Error("Some tracks failed to load. Reload before exporting.");
         }
