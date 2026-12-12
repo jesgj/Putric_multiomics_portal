@@ -51,6 +51,7 @@ export function createSwell() {
   const waves = new Float32Array(modes.length * 4);
   const pose = new Float32Array(4); // surge, heave, pitch, elastic flex
   const camera = new Float32Array(3); // bob parallax, rigid roll, rigid pitch
+  const atmosphere = new Float32Array(4); // integrated cloud travel, wind gust, mean speed, reserved
   const trail = new Float32Array((links + 1) * 2);
   const velX = new Float64Array(links + 1);
   const flowX = new Float64Array(links + 1);
@@ -62,6 +63,7 @@ export function createSwell() {
   let camBob = 0, camBobRate = 0;
   let camRoll = 0, camRollRate = 0;
   let camPitch = 0, camPitchRate = 0;
+  let cloudTravel = -18;
   let time = -18;
 
   function step() {
@@ -116,11 +118,14 @@ export function createSwell() {
       }
     }
 
-    // Subtle unsteady ocean breeze gusts acting on the raised pneumatophore sail.
+    // Subtle unsteady ocean breeze gusts acting on both the raised pneumatophore sail
+    // and the overhead storm-cloud advection (shared atmospheric wind field).
     const windGust =
       0.0022 * Math.sin(0.31 * time + 0.4) +
       0.0014 * Math.sin(0.73 * time + 2.1) +
       0.0007 * Math.sin(1.47 * time + 0.9);
+    const windSpeed = 1.0 + 38.0 * windGust;
+    cloudTravel += dt * windSpeed;
 
     // Subtle restoring drag transmitted upward from the submerged zooid/tentacle root.
     const tentaclePull = (trail[2] - trail[0]) / spacing;
@@ -171,6 +176,10 @@ export function createSwell() {
     camera[0] = camBob;
     camera[1] = camRoll;
     camera[2] = camPitch;
+    atmosphere[0] = cloudTravel;
+    atmosphere[1] = windGust;
+    atmosphere[2] = windSpeed;
+    atmosphere[3] = 0;
 
     // Exact 2D rigid attachment of the zooid/tentacle root under the colony.
     const cosP = Math.cos(pitch);
@@ -234,5 +243,5 @@ export function createSwell() {
     while (time + dt / 2 < seconds) step();
   }
   advance(0);
-  return { advance, pose, camera, waves, trail };
+  return { advance, pose, camera, atmosphere, waves, trail };
 }

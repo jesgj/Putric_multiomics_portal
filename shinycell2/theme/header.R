@@ -1,4 +1,4 @@
-atlas_url <- Sys.getenv("ATLAS_PORTAL_URL")
+atlas_url <- Sys.getenv("ATLAS_PORTAL_URL", unset = "https://jesgj.github.io/Putric_multiomics_portal/")
 tags$header(
     class = "atlas-header",
     if (nzchar(atlas_url)) tags$a(class = "atlas-back", href = atlas_url, "← Back to the atlas"),

@@ -41,7 +41,8 @@ vec3 sampleSkyPlate(vec2 uvPos) {
 }
 
 // Perspective-layered cloud drift in rigid camera coordinates from the clean inpainted sky plate.
-// Completely decoupled from Physalia motion so clouds never deform around the sail.
+// Driven by the shared atmospheric wind integral `atmosphere.x` and modulated by passing cloud wisps
+// (`cloudTransmittance`) that simultaneously drive the underwater light shafts and surface glints.
 vec3 sampleSky(vec2 p, vec2 dpDx, vec2 dpDy) {
   float hY = horizonHeight(p.x) / 941.0;
   float altitude = clamp((hY - p.y) / max(hY, 0.01), 0.0, 1.0);
@@ -49,9 +50,9 @@ vec3 sampleSky(vec2 p, vec2 dpDx, vec2 dpDy) {
   float edgeFade = smoothstep(0.0, 0.07, p.x) * (1.0 - smoothstep(0.94, 1.0, p.x));
   // Higher overhead clouds travel slightly faster than distant horizon banks.
   float layerSpeed = mix(0.45, 1.15, altitude * altitude);
-  float a = fract(time / 34.0);
+  float a = fract(atmosphere.x / 28.0);
   float b = fract(a + 0.5);
-  vec2 wind = vec2((0.032 + 0.009 * sin(11.0 * p.y)) * layerSpeed, -0.0035 * layerSpeed)
+  vec2 wind = vec2((0.042 + 0.010 * sin(11.0 * p.y)) * layerSpeed, -0.0040 * layerSpeed)
             * horizonFade * edgeFade;
 
   vec2 uvA = p - (a - 0.5) * wind;
@@ -65,7 +66,14 @@ vec3 sampleSky(vec2 p, vec2 dpDx, vec2 dpDy) {
   vec3 sampleA = toLinear(textureGrad(skyPlate, vec2(clamp(uvA.x, 0.0, 1.0), clamp(uvA.y * scaleY, 0.0, maxVA)), skyDx, skyDy).rgb);
   vec3 sampleB = toLinear(textureGrad(skyPlate, vec2(clamp(uvB.x, 0.0, 1.0), clamp(uvB.y * scaleY, 0.0, maxVB)), skyDx, skyDy).rgb);
   float blend = smoothstep(0.0, 1.0, abs(2.0 * a - 1.0));
-  return mix(sampleA, sampleB, blend);
+  vec3 skyCol = mix(sampleA, sampleB, blend);
+
+  // Modulate cloud-break radiance and color temperature as translucent storm wisps cross the sky.
+  float skyLum = dot(skyCol, vec3(0.2126, 0.7152, 0.0722));
+  float breakWeight = smoothstep(0.04, 0.34, skyLum) * horizonFade;
+  float trans = cloudTransmittance(p);
+  skyCol *= mix(vec3(1.0), cloudColorShift(trans) * trans, 0.85 * breakWeight);
+  return skyCol;
 }
 
 // Air-water interface optics in linear light: capillary waves, Fresnel reflection,
@@ -133,10 +141,17 @@ vec3 interfaceLight(vec2 q, vec3 sea, float relativeHeight, float disoccluded) {
     color = mix(color, sampleSkyPlate(baseSample / size), disoccluded);
   }
 
-  // Compressed, wave-broken Fresnel reflection of the translucent sail & storm sky.
+  // Live overhead sky luminance along the local reflection direction.
+  vec2 skySamplePos = vec2(clamp(q.x - 0.06 * n.x, 0.02, 0.98), max(0.03, source.y + 0.05));
+  float skyTrans = cloudTransmittance(skySamplePos);
+  vec3 skyShift = cloudColorShift(skyTrans);
+  vec3 skyLight = sampleSkyPlate(skySamplePos) * skyShift * skyTrans;
+
+  // Compressed, wave-broken Fresnel reflection of the translucent sail & live storm sky.
   float mirror = mix(edge - 24.0, base, span);
   vec2 reflected = vec2(px.x - 80.0 * n.x, mirror - abs(px.y - mirror) * 1.55 - 7.0 - 72.0 * n.y);
-  vec3 reflection = toLinear(texture(photo, reflected / size).rgb);
+  vec3 reflection = toLinear(texture(photo, reflected / size).rgb)
+                  * mix(vec3(1.0), skyShift * skyTrans, 0.55 * (1.0 - span * 0.5));
   float sparkle = smoothstep(-0.04, 0.09, -n.y);
   color = mix(color, reflection, exposed * fresnel * (0.11 + 0.24 * sparkle));
 
@@ -146,20 +161,22 @@ vec3 interfaceLight(vec2 q, vec3 sea, float relativeHeight, float disoccluded) {
   vec3 underGlow = vec3(0.09, 0.26, 0.42);
   color += underGlow * tirGlint * (0.16 + 0.20 * fresnel);
 
-  // Wet meniscus climbing both tips of the pneumatophore, tinted by the local sky temperature.
+  // Wet meniscus climbing both tips of the pneumatophore, tinted by the live drifting sky.
   float endDistance = min(abs(px.x - tips.x), abs(px.x - tips.y));
   float rim = px.y - base + 3.0 * exp(-endDistance * 0.16);
   float highlight = span * shaft(rim, 1.55) * (0.045 + 0.20 * sparkle);
-  vec3 skyLight = sampleSkyPlate(vec2(clamp(q.x - 0.06 * n.x, 0.02, 0.98), max(0.03, source.y + 0.05)));
   color += (skyLight + vec3(0.04, 0.07, 0.10)) * highlight * (1.0 - color * 0.7);
 
-  // Specular sun/cloud-gap glints on facets tilted toward the sky break.
+  // Specular sun/cloud-gap glints on facets tilted toward the sky break,
+  // using the actual cloud-break radiance modulated linearly (once) by live transmittance.
+  float gapTrans = cloudTransmittance(source);
+  vec3 gapLight = sampleSkyPlate(source) * cloudColorShift(gapTrans) * gapTrans;
   vec3 toLight = normalize(vec3((source.x - q.x) * aspect, 0.72, 0.34));
   vec3 halfVec = normalize(eye + toLight);
   float specAlign = clamp(dot(n, halfVec), 0.0, 1.0);
   float glint = pow(specAlign, 46.0);
   float bright = smoothstep(0.08, 0.65, color.b);
-  color += skyLight * glint * (0.55 * exposed * bright + 0.22 * shaft(depth, 2.2));
+  color += gapLight * glint * (0.45 * exposed * bright + 0.18 * shaft(depth, 2.2));
 
   // Thin dark refractive shadow band right under the dome meniscus.
   color *= 1.0 - 0.14 * shaft(depth - 2.8, 2.8);
@@ -262,41 +279,49 @@ void main() {
     // Pure sky region: never warped by float or wave displacement.
     color = sampleSky(camWorld, dCamDx, dCamDy);
   } else {
-    // Water surface & submerged volume: anchor wave heave to 0 at the distant horizon.
+    // Water surface & submerged volume:
+    // - Anchor wave heave to 0 at the distant horizon and fade rapidly below the dome meniscus
+    //   so underwater sunbeams never bend vertically with the surface or Physalia's rocking.
+    // - Restrict rigid body coupling underwater strictly to the immediate float contact rim,
+    //   the small anterior zooid tuft, and the central zooid cluster (never the surrounding beams).
     float belowHorizon = smoothstep(horizonY, max(horizonY + 0.008, mix(horizonY, bobEndY, 0.78)), camWorld.y);
-    float surface = (1.0 - smoothstep(0.032, 0.135, max(h, 0.0))) * belowHorizon;
-    float bodyWater = (1.0 - offshore) * waterBob * (1.0 - smoothstep(0.065, 0.175, h));
+    float surface = (1.0 - smoothstep(0.010, 0.052, max(h, 0.0))) * belowHorizon;
+    float floatRim = (1.0 - offshore) * waterBob * (1.0 - smoothstep(0.008, 0.028, h));
+    float tuftBody = (1.0 - smoothstep(0.024, 0.044, abs(shifted.x + 0.212)))
+                   * (1.0 - smoothstep(0.036, 0.056, h)) * waterBob;
+    float clusterBody = (1.0 - smoothstep(0.058, 0.082, abs(shifted.x + 0.050)))
+                      * (1.0 - smoothstep(0.065, 0.105, h)) * waterBob;
+    float bodyWater = max(floatRim, max(tuftBody, clusterBody));
 
     vec2 qWater = vec2(p.x, p.y - contact * surface);
     vec2 q = mix(qWater, qRigid, bodyWater);
 
     // Small anterior zooid tuft under the left nose rides with the float + delicate local sway.
-    if (h > 0.004 && h < 0.065 && shifted.x > -0.26 && shifted.x < -0.155) {
-      float tuftMask = (1.0 - smoothstep(0.025, 0.052, abs(shifted.x + 0.212)))
-                     * smoothstep(0.004, 0.018, h) * (1.0 - smoothstep(0.040, 0.065, h));
+    if (h > 0.004 && h < 0.058 && shifted.x > -0.256 && shifted.x < -0.168) {
+      float tuftMask = (1.0 - smoothstep(0.022, 0.042, abs(shifted.x + 0.212)))
+                     * smoothstep(0.004, 0.016, h) * (1.0 - smoothstep(0.036, 0.056, h));
       float tuftSway = 0.0022 * sin(1.8 * time + h * 32.0 + sea.y * 8.0);
       q.x -= tuftMask * tuftSway / aspect;
     }
 
-    // Depth-tapered deformation mask for the main zooid cluster & slender fishing tentacle:
-    // wide across the clustered gonodendra (h < 0.18), tightly tapered around the 5px filament below
-    // so the swaying tentacle never bends the ocean background or sunbeams behind it.
+    // Depth-tapered deformation mask tightly hugging the zooid cluster & slender fishing tentacle
+    // inside the dark shadow zone so the swaying colony never bends adjacent diagonal sunbeams.
     float sDepth = clamp((rel.y - trail[0].y) / 0.59, 0.0, 1.0);
-    if (h > 0.008 && sDepth < 0.995) {
+    if (h > 0.012 && sDepth < 0.995) {
       float index = clamp(sDepth * 24.0, 0.0, 23.9999);
       int ti = int(index);
       vec2 shift = mix(trail[ti], trail[ti + 1], fract(index));
 
       // Smoothly shift mask center from cluster centroid (-0.056) to filament (-0.074),
-      // tracking the deformed position so the filament never clips its own mask.
-      float taper = smoothstep(0.16, 0.34, sDepth);
+      // tapering rapidly where the gonodendra end (sDepth 0.15..0.26) to clear the right beams.
+      float taper = smoothstep(0.15, 0.26, sDepth);
       float centerX = mix(-0.056, -0.074, taper) + shift.x;
-      float innerW = mix(0.072, 0.018, taper);
-      float outerW = mix(0.112, 0.048, taper);
+      float innerW = mix(0.060, 0.016, taper);
+      float outerW = mix(0.084, 0.036, taper);
       float dist = abs(rel.x - centerX);
 
       if (dist < outerW) {
-        float mask = (1.0 - smoothstep(innerW, outerW, dist)) * smoothstep(0.008, 0.088, h);
+        float mask = (1.0 - smoothstep(innerW, outerW, dist)) * smoothstep(0.015, 0.070, h);
         // Tiny secondary flutter on dangling translucent zooid fringes.
         float flutter = (1.0 - taper) * 0.0014 * sin(2.3 * time + rel.y * 28.0 + rel.x * 16.0);
         vec2 qTrail = p - (shift + vec2(flutter, 0.0)) / vec2(aspect, 1.0);
@@ -337,7 +362,8 @@ void main() {
     vec3 sailColor = toLinear(textureGrad(photo, qRigid, dRigidDx, dRigidDy).rgb);
 
     // Translucent pneumatophore specular response & upward water-caustic bounce light
-    // (applied strictly to the sail foreground so clouds are never tinted or brightened).
+    // coupled to overhead cloud transmittance (applied strictly to the sail foreground).
+    float sailSkyTrans = cloudTransmittance(vec2(pivot.x + local.x * 0.35 / aspect, source.y));
     float lum = dot(sailColor, vec3(0.2126, 0.7152, 0.0722));
     float specSite = smoothstep(0.22, 0.82, lum);
     vec2 dome = vec2(local.x / 0.23, clamp((-local.y - 0.045) / 0.10, -1.0, 1.0));
@@ -346,28 +372,44 @@ void main() {
     float specShift = dot(nFloat, toGap) - 0.78;
     float hFloat = relFloat.y - (pose.y + shiftedFloat.x * sp);
     float upperFade = 1.0 - smoothstep(0.125, 0.165, -hFloat);
-    sailColor += sailColor * specSite * clamp(specShift * 0.55, -0.14, 0.24) * upperFade;
+    sailColor *= mix(vec3(1.0), cloudColorShift(sailSkyTrans) * sailSkyTrans, 0.22 * specSite * upperFade);
+    sailColor += sailColor * specSite * clamp(specShift * 0.55, -0.14, 0.24) * upperFade * sailSkyTrans;
 
     float lowerRim = smoothstep(0.0, 0.025, -hFloat) * (1.0 - smoothstep(0.032, 0.088, -hFloat));
     float bounceCurv = swellCurvature(vec2(shiftedFloat.x, -0.04));
     float bounce = smoothstep(-0.15, 0.85, bounceCurv) * lowerRim * (0.25 + 0.75 * smoothstep(0.04, 0.45, sailColor.b));
-    sailColor += vec3(0.025, 0.105, 0.165) * bounce * 0.38;
+    sailColor += vec3(0.025, 0.105, 0.165) * bounce * 0.38 * sailSkyTrans;
 
     color = mix(color, sailColor, sailAlpha);
   }
 
   // Underwater volumetric god rays, wave-focused caustic sheets, and caustic shimmer on zooids.
-  float waterLineY = lineHeight(p.x) / 941.0 + contact;
-  float subDepth = p.y - waterLineY;
-  if (subDepth > 0.004) {
+  // Use the ocean wave elevation `sea.x` rather than Physalia's rigid pitch/heave so light shafts
+  // respond only to surface waves and overhead drifting storm clouds, with a smooth surface fade.
+  float baseLineY = lineHeight(p.x) / 941.0;
+  float subDepth = p.y - (baseLineY + sea.x);
+  float clipDepth = p.y - (baseLineY + contact);
+  if (subDepth > 0.004 && clipDepth > 0.002) {
+    float underClip = smoothstep(0.002, 0.018, clipDepth);
     float caustic = 0.0;
-    color += scattering(p, subDepth, caustic);
+    float skyIrrad = 1.0;
+    vec3 shafts = scattering(p, subDepth, caustic, skyIrrad) * underClip;
 
     // Project shimmering caustic ribbons directly onto the submerged zooids & fishing tentacle.
     float animalMask = smoothstep(0.05, 0.28, color.b - color.r * 0.35 + color.g * 0.25)
-                     * (1.0 - smoothstep(0.14, 0.22, abs(rel.x + 0.065)))
+                     * (1.0 - smoothstep(0.14, 0.22, abs(shifted.x + 0.065)))
                      * (1.0 - smoothstep(0.08, 0.56, subDepth));
-    color += color * caustic * animalMask * 0.42;
+
+    // Modulate the photographed underwater sunbeams in unison with passing overhead cloud shadows
+    // traced along each refracted ray (leaves deep dark water and opaque zooids undisturbed).
+    float beamMask = smoothstep(0.03, 0.22, color.g + color.b * 0.65 - color.r * 0.85)
+                   * (1.0 - animalMask * 0.65)
+                   * smoothstep(0.015, 0.085, subDepth)
+                   * underClip;
+    color *= mix(vec3(1.0), cloudColorShift(skyIrrad) * skyIrrad, 0.45 * beamMask);
+
+    color += shafts;
+    color += color * caustic * underClip * animalMask * 0.42;
   }
 
   pixel = vec4(toSrgb(color), 1.0);

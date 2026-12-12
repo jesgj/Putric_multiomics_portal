@@ -14,6 +14,7 @@ const int NUM_WAVES = 6;
 uniform vec4 waves[NUM_WAVES]; // (kx, kz, amplitude, phase - omega*time)
 uniform vec4 pose;             // surge, heave, pitch, elastic bladder flex
 uniform vec3 camera;           // bob parallax, rigid roll, rigid pitch
+uniform vec4 atmosphere;       // integrated cloud travel, wind gust, wind speed, reserved
 uniform float waterline[33];
 uniform float horizonLine[33];
 
@@ -111,10 +112,36 @@ float shaft(float offset, float width) {
   return exp(-r * r);
 }
 
+// Multi-scale advected cloud optical thickness traveling left-to-right with the shared
+// oceanic wind integral `atmosphere.x` (non-repeating incommensurate cloud wisps).
+float cloudDensity(vec2 skyPos) {
+  float alt = clamp((0.34 - skyPos.y) / 0.34, 0.0, 1.0);
+  float speed = mix(0.45, 1.15, alt * alt);
+  float drift = atmosphere.x * 0.0031 * speed;
+  vec2 p = vec2(skyPos.x - drift, skyPos.y * 1.45);
+  float w1 = 0.5 + 0.5 * sin(p.x * 13.5 + p.y * 7.2 + 0.4 * sin(p.x * 5.3 - p.y * 9.1));
+  float w2 = 0.5 + 0.5 * sin(p.x * 23.0 - p.y * 11.8 + 1.7 + 0.5 * cos(p.x * 8.7 + p.y * 6.4));
+  float w3 = 0.5 + 0.5 * sin(p.x * 41.0 + p.y * 19.0 + 3.1);
+  return 0.52 * w1 + 0.33 * w2 + 0.15 * w3;
+}
+
+// Beer-Lambert atmospheric transmittance through drifting storm wisps:
+// ~0.78 when a dense cloud wisp crosses the sun break, ~1.24 in clear openings (mean ~1.0).
+float cloudTransmittance(vec2 skyPos) {
+  return exp(-0.58 * (cloudDensity(skyPos) - 0.50));
+}
+
+// Subtle Mie-scattering color temperature shift: thicker cloud veils cool toward slate-blue,
+// clear sun openings warm slightly toward silver-ivory.
+vec3 cloudColorShift(float trans) {
+  return mix(vec3(0.88, 0.93, 1.04), vec3(1.05, 1.01, 0.96), clamp((trans - 0.78) / 0.44, 0.0, 1.0));
+}
+
 // Refracted volumetric crepuscular rays and wave-focused caustic sheets in linear light.
-// Traces backward from underwater point `world` to the true air-water entry point.
-vec3 scattering(vec2 world, float depth, out float causticIntensity) {
+// Traces backward from underwater point `world` to the true air-water entry point and sky break.
+vec3 scattering(vec2 world, float depth, out float causticIntensity, out float skyIrradiance) {
   causticIntensity = 0.0;
+  skyIrradiance = 1.0;
   if (depth <= 0.005) return vec3(0.0);
 
   float skyHeight = max(0.24, scene.y - source.y + 0.07);
@@ -135,10 +162,19 @@ vec3 scattering(vec2 world, float depth, out float causticIntensity) {
   float entryUVx = source.x + entryX / aspect;
   vec2 surfacePt = vec2((entryUVx - scene.x) * aspect, -0.05 * depth);
 
-  // Shadow cast by the opaque submerged zooid cluster, projected along the refracted ray
-  // with a penumbra that softens naturally with depth.
+  // Trace each ray up into the drifting storm-cloud deck: as clouds pass left-to-right across
+  // the sky break, their shadows sweep naturally from the left shafts to the right shafts.
+  vec2 raySkyPos = vec2(clamp(source.x + entryX * 0.42 / aspect, 0.02, 0.98), source.y);
+  skyIrradiance = cloudTransmittance(raySkyPos);
+  // Slight angular centroid shift of the sun break as cloud edges pass across it.
+  float breakSkew = (cloudTransmittance(vec2(source.x + 0.045, source.y))
+                   - cloudTransmittance(vec2(source.x - 0.045, source.y))) * 0.055;
+
+  // Shadow cast by the opaque submerged zooid cluster, tracking horizontal colony surge
+  // and projected along the refracted ray with a penumbra that softens naturally with depth.
+  vec2 liveShadow = shadow + pose.x / aspect;
   float penumbra = 0.024 + 0.068 * depth;
-  float shadowEdge = max(shadow.x - entryUVx, entryUVx - shadow.y);
+  float shadowEdge = max(liveShadow.x - entryUVx, entryUVx - liveShadow.y);
   float visibility = smoothstep(-0.008, penumbra, shadowEdge);
 
   // Wave-lens caustic focusing: convex wave crests concentrate light into bright curtains.
@@ -148,7 +184,7 @@ vec3 scattering(vec2 world, float depth, out float causticIntensity) {
 
   // Natural angular light envelope matching the storm-cloud break above the colony.
   float spread = skyHeight + depth * 0.78;
-  float u = entryX / spread;
+  float u = (entryX / spread) - breakSkew;
   float cloudGap =
       0.50 * shaft(u - 0.34, 0.15)
     + 0.34 * shaft(u - 0.52, 0.11)
@@ -165,11 +201,12 @@ vec3 scattering(vec2 world, float depth, out float causticIntensity) {
   float path = depth / max(ray.z, 0.25);
   // Pelagic oceanic Beer-Lambert spectral absorption (red attenuates fastest, cyan-blue deepest).
   vec3 transmission = smoothstep(0.015, 0.085, depth) * exp(-vec3(6.8, 3.6, 2.4) * path);
-  vec3 tint = mix(vec3(0.42, 0.34, 0.20), vec3(0.055, 0.36, 0.64), scene.w);
+  vec3 tint = mix(vec3(0.42, 0.34, 0.20), vec3(0.055, 0.36, 0.64), scene.w)
+            * cloudColorShift(skyIrradiance);
 
-  causticIntensity = visibility * (0.35 + 0.95 * causticWave) * (0.45 + 0.85 * rippleCurtains)
+  causticIntensity = visibility * skyIrradiance * (0.35 + 0.95 * causticWave) * (0.45 + 0.85 * rippleCurtains)
                    * exp(-2.8 * path) * smoothstep(0.01, 0.07, depth);
 
-  float curtain = cloudGap * (0.38 + 0.72 * causticWave + 0.55 * rippleCurtains);
+  float curtain = cloudGap * skyIrradiance * (0.38 + 0.72 * causticWave + 0.55 * rippleCurtains);
   return tint * curtain * 0.22 * visibility * transmission * scene.w;
 }

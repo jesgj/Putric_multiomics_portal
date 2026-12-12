@@ -85,13 +85,17 @@ void main() {
   float bokeh = clamp(blur / max(width, 0.001), 0.0, 1.0);
   optics = vec4(focus, air ? 1.0 : 0.0, phase + (0.16 + 0.32 * grain) * time + motion.x * 24.0, bokeh);
 
-  // Illuminate each particle with live refracted volumetric scattering + caustic curtains.
+  // Illuminate each particle with live refracted volumetric scattering + caustic curtains
+  // coupled to the overhead drifting storm-cloud break.
   float caustic = 0.0;
-  vec3 direct = scattering(worldPos, max(0.0, belowSurface), caustic);
-  vec3 ambient = mix(vec3(0.025, 0.04, 0.05), vec3(0.022, 0.068, 0.12), scene.w);
+  float skyIrrad = 1.0;
+  vec3 direct = scattering(worldPos, max(0.0, belowSurface), caustic, skyIrrad);
+  vec3 ambient = mix(vec3(0.025, 0.04, 0.05), vec3(0.022, 0.068, 0.12), scene.w)
+               * mix(1.0, skyIrrad, 0.35);
 
-  // Depth-projected colony occlusion for particles behind the focal plane.
-  float edge = max(shadow.x - worldPos.x, worldPos.x - shadow.y);
+  // Depth-projected colony occlusion for particles behind the focal plane, tracking surge.
+  vec2 liveShadow = shadow + pose.x / aspect;
+  float edge = max(liveShadow.x - worldPos.x, worldPos.x - liveShadow.y);
   float occlusion = mix(1.0, smoothstep(-0.02, 0.05, edge), smoothstep(0.88, 1.12, z));
 
   // Strictly clip at the wavy surface and fade gently toward the abyssal floor.

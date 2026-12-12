@@ -24,8 +24,9 @@ The RNA selectors search both annotated names and stable IDs. Each result
 shows its ID to distinguish genes with the same name. The bubble plot and
 heatmap accept IDs and unambiguous annotated names in their gene list.
 
-The build applies the atlas theme from `theme/`. Set `ATLAS_PORTAL_URL`
-in the Shiny process to show a return link to the portal.
+The build applies the atlas theme from `theme/`. The return link points to
+[the portal](https://jesgj.github.io/Putric_multiomics_portal/) by default.
+Set `ATLAS_PORTAL_URL` to override the destination or leave it explicitly empty to hide the link.
 
 The build reads the figure labels directly from the `clust_annot` factor
 in the RDS and matches each level to its named color in

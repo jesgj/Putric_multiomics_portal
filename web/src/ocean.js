@@ -88,6 +88,7 @@ export function animateOcean(image, toggle) {
       waves: gl.getUniformLocation(program, "waves[0]"),
       pose: gl.getUniformLocation(program, "pose"),
       camera: gl.getUniformLocation(program, "camera"),
+      atmosphere: gl.getUniformLocation(program, "atmosphere"),
       trail: gl.getUniformLocation(program, "trail[0]"),
       particles: gl.getUniformLocation(program, "particles"),
       height: gl.getUniformLocation(program, "heightPx"),
@@ -127,6 +128,7 @@ export function animateOcean(image, toggle) {
     gl.uniform4fv(uniforms.waves, swell.waves);
     gl.uniform4fv(uniforms.pose, swell.pose);
     gl.uniform3fv(uniforms.camera, swell.camera);
+    gl.uniform4fv(uniforms.atmosphere, swell.atmosphere);
     gl.uniform2fv(uniforms.trail, swell.trail);
     gl.uniform1f(uniforms.time, elapsed);
 
