@@ -13,11 +13,11 @@ const blue = {
   contact: [327, 336, 333, 333, 335, 337, 339, 341, 339],
   water: [0.729, 0.377, 0.137, 1],
   sailBox: [984 / 1672, 212 / 941, 472 / 1672, 148 / 941],
-  shadow: [0.648, 0.748],
-  source: [0.712, 0.088],
+  shadow: [0.634, 0.742],
+  source: [0.7306, 0.0935],
 };
 
-const PARTICLE_COUNT = 2100;
+const PARTICLE_COUNT = 1350;
 
 function programFor(gl) {
   const program = gl.createProgram();
@@ -79,7 +79,7 @@ export function animateOcean(image, toggle) {
     const program = programFor(gl);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
     const pointRange = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE);
-    const maxPoint = Math.min(48, pointRange ? pointRange[1] : 48);
+    const maxPoint = Math.min(44, pointRange ? pointRange[1] : 44);
 
     uniforms = {
       photo: gl.getUniformLocation(program, "photo"),
@@ -127,7 +127,7 @@ export function animateOcean(image, toggle) {
     swell.advance(elapsed);
     gl.uniform4fv(uniforms.waves, swell.waves);
     gl.uniform4fv(uniforms.pose, swell.pose);
-    gl.uniform3fv(uniforms.camera, swell.camera);
+    gl.uniform4fv(uniforms.camera, swell.camera);
     gl.uniform4fv(uniforms.atmosphere, swell.atmosphere);
     gl.uniform2fv(uniforms.trail, swell.trail);
     gl.uniform1f(uniforms.time, elapsed);
