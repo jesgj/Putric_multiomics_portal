@@ -1,10 +1,12 @@
-# *Physalia utriculus* Multi-omics Atlas
+# *Physalia utriculus* Multi-omics Data Portal
 
 <img src="web/public/images/physalia-engraving.webp" alt="Historical illustration of a Physalia utriculus colony" width="145" align="right">
 
-How do zooids that share a genome perform different functions within the same colony? This atlas accompanies the [study of division of labour in the bluebottle, *Physalia utriculus*](https://doi.org/10.64898/2026.08.01.742136). It brings together chromatin accessibility, DNA methylation and gene expression across colony structures. For the gonodendron, the reproductive zooid cluster, it also provides a chromatin contact map and a single-nucleus expression atlas.
+The *Physalia utriculus* Multi-omics Data Portal lets you explore the bluebottle’s reference genome and compare gene expression and DNA methylation across five colony structures. Chromatin accessibility data are available for four of them. For the gonodendron, the reproductive cluster of the colony, you can also explore chromatin contacts with Hi-C and compare gene expression across cell populations with single-nucleus RNA-seq.
 
-**[Explore the gonodendron single-nucleus atlas](https://01a233bd-19ae-65a0-7b61-055e6ab784db.share.connect.posit.cloud/)**
+The portal accompanies the [bioRxiv preprint by González-Rajal et al. (2026)](https://www.biorxiv.org/content/10.64898/2026.08.01.742136v1). The study investigates how zooids that share a genome specialise in different tasks within the colony and how the molecular components of bluebottle venom affect cells.
+
+**[Watch the portal demo](#portal-demo)** · **[Open the gonodendron single-nucleus RNA-seq viewer](https://01a233bd-19ae-65a0-7b61-055e6ab784db.share.connect.posit.cloud/)**
 
 ## Sampling design
 
@@ -18,7 +20,7 @@ Each number is the count of biological replicates for that structure and assay. 
 | Tentacle | TE | 2 | 2 | 2 |
 | Pneumatophore | PN | — | 2 | 2 |
 
-The study includes no ATAC-seq samples for the pneumatophore. Tentacle samples appear as `DZ` in the ATAC-seq and WGBS archives and as `TE` in the atlas and bulk RNA-seq files.
+The study includes no ATAC-seq samples for the pneumatophore. Tentacle samples appear as `DZ` in the ATAC-seq and WGBS archives and as `TE` in the portal and bulk RNA-seq files.
 
 ## Comparing a locus across structures
 
@@ -34,9 +36,11 @@ For a developmental comparison, select developing and mature gastrozooids (DGZ a
 
 The **Hi-C contact map** shows contact frequencies within and between scaffolds in the gonodendron. Compare the same region at several resolutions to distinguish broad patterns from local contacts. A contact alone does not establish a regulatory interaction.
 
-The **single-nucleus RNA-seq atlas** contains 5,573 nuclei, 19 Seurat clusters and 14 annotated populations. For a gene expressed in bulk gonodendron RNA-seq, examine its distribution across the UMAP and compare populations such as germline progenitors, gonadal support cells and venom-associated cells. The [annotation table](shinycell2/cell-types.csv) maps the original population names to the labels used in the figures.
+The **single-nucleus RNA-seq dataset** contains 5,573 nuclei, 19 Seurat clusters and 14 annotated populations. For a gene expressed in bulk gonodendron RNA-seq, examine its distribution across the UMAP and compare populations such as germline progenitors, gonadal support cells and venom-associated cells. The [annotation table](shinycell2/cell-types.csv) maps the original population names to the labels used in the figures.
 
-## Atlas demo
+<a id="atlas-demo"></a>
+
+## Portal demo
 
 Watch the full walkthrough below (1 min 37 s, English captions).
 
@@ -60,11 +64,11 @@ https://github.com/user-attachments/assets/57580e20-6779-474d-85e9-6c24f9e92db8
 
 **Cite the study.** González-Rajal Á, D’Araujo TY, Ovchinnikov V, García-Junco Alcalá JL, et al. (2026). *Integrative genomics of the siphonophore Physalia utriculus reveals the regulatory logic of colonial division of labour and the molecular basis of venom activity*. [bioRxiv preprint](https://doi.org/10.64898/2026.08.01.742136)
 
-Citation metadata for the atlas and software is in [CITATION.cff](CITATION.cff).
+Citation metadata for the portal and software is in [CITATION.cff](CITATION.cff).
 
 ## License
 
-The atlas source code and configuration are released under the [MIT License](LICENSE), copyright © 2026 The Physalia utriculus Atlas contributors.
+The portal source code and configuration are released under the [MIT License](LICENSE), copyright © 2026 The Physalia utriculus Atlas contributors.
 
 The MIT license does **not** cover the study data, reference assembly, gene annotation, third-party annotations, or the historical illustration. Data rights and reuse terms are governed by the ArrayExpress/BioStudies accessions, the Zenodo deposit, and the original image source. Cite the study and the relevant data deposit when reusing data.
 
