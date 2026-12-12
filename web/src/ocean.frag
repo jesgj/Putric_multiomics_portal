@@ -289,7 +289,7 @@ void main() {
     float floatRim = (1.0 - offshore) * waterBob * (1.0 - smoothstep(0.008, 0.028, h));
     float tuftBody = (1.0 - smoothstep(0.024, 0.044, abs(shifted.x + 0.212)))
                    * (1.0 - smoothstep(0.036, 0.056, h)) * waterBob;
-    float clusterBody = (1.0 - smoothstep(0.058, 0.082, abs(shifted.x + 0.050)))
+    float clusterBody = (1.0 - smoothstep(0.072, 0.094, abs(shifted.x + 0.056)))
                       * (1.0 - smoothstep(0.065, 0.105, h)) * waterBob;
     float bodyWater = max(floatRim, max(tuftBody, clusterBody));
 
@@ -313,11 +313,12 @@ void main() {
       vec2 shift = mix(trail[ti], trail[ti + 1], fract(index));
 
       // Smoothly shift mask center from cluster centroid (-0.056) to filament (-0.074),
-      // tapering rapidly where the gonodendra end (sDepth 0.15..0.26) to clear the right beams.
-      float taper = smoothstep(0.15, 0.26, sDepth);
+      // keeping mask == 1.0 across all yellow zooid tips (sDepth <= 0.22) so none ever stretch,
+      // then tapering cleanly below the gonodendra (sDepth 0.235..0.315) clear of the right beams.
+      float taper = smoothstep(0.235, 0.315, sDepth);
       float centerX = mix(-0.056, -0.074, taper) + shift.x;
-      float innerW = mix(0.060, 0.016, taper);
-      float outerW = mix(0.084, 0.036, taper);
+      float innerW = mix(0.072, 0.016, taper);
+      float outerW = mix(0.094, 0.036, taper);
       float dist = abs(rel.x - centerX);
 
       if (dist < outerW) {
@@ -361,21 +362,42 @@ void main() {
   if (sailAlpha > 0.001) {
     vec3 sailColor = toLinear(textureGrad(photo, qRigid, dRigidDx, dRigidDy).rgb);
 
-    // Translucent pneumatophore specular response & upward water-caustic bounce light
-    // coupled to overhead cloud transmittance (applied strictly to the sail foreground).
+    // Physically consistent wet-membrane optics on the translucent corrugated pneumatophore:
+    // grazing Fresnel reflection + broad Blinn-Phong glossy sheen aligned with the overhead
+    // cloud break `source`, gliding across the curved ribs as the colony pitches and flexes.
     float sailSkyTrans = cloudTransmittance(vec2(pivot.x + local.x * 0.35 / aspect, source.y));
-    float lum = dot(sailColor, vec3(0.2126, 0.7152, 0.0722));
-    float specSite = smoothstep(0.22, 0.82, lum);
-    vec2 dome = vec2(local.x / 0.23, clamp((-local.y - 0.045) / 0.10, -1.0, 1.0));
-    vec3 nFloat = normalize(vec3(dome.x * 0.62 + pose.z * 1.6 + pose.w * 2.5, -0.55, 0.85 - dome.y * 0.25));
-    vec3 toGap = normalize(vec3((source.x - pivot.x) * aspect - dome.x * 0.2, -0.35, 0.88));
-    float specShift = dot(nFloat, toGap) - 0.78;
+    vec3 skyBreakColor = sampleSkyPlate(source) * cloudColorShift(sailSkyTrans) * sailSkyTrans;
     float hFloat = relFloat.y - (pose.y + shiftedFloat.x * sp);
-    float upperFade = 1.0 - smoothstep(0.125, 0.165, -hFloat);
-    sailColor *= mix(vec3(1.0), cloudColorShift(sailSkyTrans) * sailSkyTrans, 0.22 * specSite * upperFade);
-    sailColor += sailColor * specSite * clamp(specShift * 0.55, -0.14, 0.24) * upperFade * sailSkyTrans;
 
-    float lowerRim = smoothstep(0.0, 0.025, -hFloat) * (1.0 - smoothstep(0.032, 0.088, -hFloat));
+    // Smooth curved dome normal in (X_right, Z_into_screen, UP), matching interfaceLight.
+    float domeX = clamp(local.x / 0.23, -1.0, 1.0);
+    float domeY = clamp((-local.y - 0.020) / 0.115, 0.0, 1.0);
+    float rib = sin(local.x * 95.0 - domeY * 3.5) * smoothstep(0.22, 0.72, domeY);
+    vec3 nFloat = normalize(vec3(
+      domeX * 0.54 + rib * 0.15 + pose.z * 2.2 + pose.w * 4.5,
+      -mix(0.86, 0.42, domeY),
+      mix(0.26, 0.90, domeY)
+    ));
+    vec3 eyeFloat = normalize(vec3((0.5 - pFloat.x) * 0.35, -1.0, 0.08));
+    vec3 toGap = normalize(vec3((source.x - pFloat.x) * aspect, 0.55, 0.72));
+    vec3 halfFloat = normalize(eyeFloat + toGap);
+
+    float cosView = clamp(dot(nFloat, eyeFloat), 0.0, 1.0);
+    float memFresnel = 0.022 + 0.978 * pow(1.0 - cosView, 4.2);
+    float ndh = clamp(dot(nFloat, halfFloat), 0.0, 1.0);
+    // Broad glossy lobe for a diffuse storm-cloud opening + subtler highlight along wet ribs.
+    float glossy = pow(ndh, 10.0) * 0.65 + pow(ndh, 26.0) * (0.35 + 0.35 * max(0.0, rib));
+    float crestFade = smoothstep(0.012, 0.040, -hFloat) * (1.0 - smoothstep(0.130, 0.168, -hFloat));
+
+    // Gently breathe existing translucent highlights with overhead cloud transmittance,
+    // then add the physically sliding glossy wet-membrane sheen (energy-conserving, no clipping).
+    float lum = dot(sailColor, vec3(0.2126, 0.7152, 0.0722));
+    sailColor *= mix(vec3(1.0), cloudColorShift(sailSkyTrans) * sailSkyTrans, 0.18 * smoothstep(0.08, 0.55, lum));
+    float sheen = glossy * (0.28 + 1.45 * memFresnel) * crestFade;
+    sailColor += skyBreakColor * sheen * 0.24 * (1.0 - sailColor * 0.65);
+
+    // Subtle upward cyan water-caustic bounce reflected from wave crests onto the lower float fold.
+    float lowerRim = smoothstep(0.0, 0.024, -hFloat) * (1.0 - smoothstep(0.034, 0.090, -hFloat));
     float bounceCurv = swellCurvature(vec2(shiftedFloat.x, -0.04));
     float bounce = smoothstep(-0.15, 0.85, bounceCurv) * lowerRim * (0.25 + 0.75 * smoothstep(0.04, 0.45, sailColor.b));
     sailColor += vec3(0.025, 0.105, 0.165) * bounce * 0.38 * sailSkyTrans;
