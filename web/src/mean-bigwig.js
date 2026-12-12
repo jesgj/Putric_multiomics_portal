@@ -47,11 +47,56 @@ function queuedFileClass(RemoteFile) {
   };
 }
 
+// A failed binary parse can leave a bad block in the BBI reader's cache.
+// Reopen just that file and bypass the HTTP cache for one recovery attempt.
+export async function recoverableHandle(open) {
+  function retryable(error) {
+    return error instanceof RangeError && /DataView/i.test(error.message);
+  }
+
+  const handle = await open(false).catch(error => {
+    if (!retryable(error)) throw error;
+    return open(true);
+  });
+  let reader = handle.bbi;
+  async function read(method, args, opts) {
+    const current = reader;
+    try {
+      return await current[method](...args, opts);
+    } catch (error) {
+      opts.signal?.throwIfAborted();
+      if (!retryable(error)) throw error;
+      const fresh = await open(true);
+      opts.signal?.throwIfAborted();
+      reader = fresh.bbi;
+      return reader[method](...args, opts);
+    }
+  }
+  return {
+    ...handle,
+    bbi: {
+      getFeatures: (chrom, start, end, opts) => read("getFeatures", [chrom, start, end], opts),
+      getFeaturesMulti: (intervals, opts) => read("getFeaturesMulti", [intervals], opts),
+    },
+  };
+}
+
 class MeanBigWigSource extends BigWigSource {
   // Inject the queue at the file level so header and index reads count too.
   setupUrlLoading(options) {
     super.setupUrlLoading({
       ...options,
+      createHandle(descriptor, modules) {
+        return recoverableHandle(reload => {
+          if (!reload) return options.createHandle(descriptor, modules);
+          class FreshFile extends modules.RemoteFile {
+            constructor(url) {
+              super(url, { overrides: { cache: "reload" } });
+            }
+          }
+          return options.createHandle(descriptor, { ...modules, RemoteFile: FreshFile });
+        });
+      },
       async loadModules() {
         const modules = await options.loadModules();
         return { ...modules, RemoteFile: queuedFileClass(modules.RemoteFile) };

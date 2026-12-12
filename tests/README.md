@@ -52,3 +52,19 @@ deployed site (or `npm run preview`) at both the root and repository subpath:
 The Pages workflow performs the automated range/CORS checks and the WGBS index
 fingerprint checks; the scientific and accessibility checks remain a signed-off
 release task in the architecture plan.
+
+### SPG7 export in Chromium
+
+With the local study assets prepared as described in [the web guide](../web/README.md),
+start the development server with `npm --prefix web run dev`. In a second terminal
+with Playwright and its Chromium browser installed, run:
+
+```sh
+node tests/spg7-browser.cjs http://127.0.0.1:5173/
+```
+
+Each case starts in a fresh browser context, searches for SPG7, selects
+`mikado.scaffold_1G17`, enables GD RNA-seq and requests a PNG. The test checks a
+normal download, recovery from two simulated truncated BigWig reads, and refusal
+to export when the reads keep failing. The fault injection targets the current GD
+files and checks that both faults occurred. Other remote tracks must be reachable.

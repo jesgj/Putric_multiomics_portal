@@ -19,42 +19,48 @@
         <p class="intro">Explore the genome, chromatin contacts, and single-nucleus gene expression of <i>Physalia utriculus</i>.</p>
         <p id="release-status" role="status" hidden></p>
       </header>
-      <nav class="viewers" aria-label="Atlas viewers">
-        <section>
-          <h2>
-            <svg viewBox="0 0 28 28" aria-hidden="true">
-              <path d="M5 2c0 14 18 10 18 24M23 2C23 16 5 12 5 26M6 5h16M8 9h12M8 19h12M6 23h16"/>
-            </svg>
-            <span>Genome browser</span>
-          </h2>
-          <p>Explore reference sequence, gene annotations, chromatin accessibility, and CpG methylation.</p>
-          <a class="viewer-link" href="./genome-browser/">Open genome browser <span aria-hidden="true">→</span></a>
-        </section>
-        <section>
-          <h2>
-            <svg viewBox="0 0 28 28" aria-hidden="true">
-              <path d="M25 14c1 6-5 12-11 11S2 21 3 14 7 3 14 3s10 4 11 11Z"/>
-              <circle cx="13" cy="15" r="5"/><path d="M18 8h.1M21 13h.1M9 7h.1M19 20h.1"/>
-            </svg>
-            <span>Single-nucleus <span class="assay-name">RNA-seq</span></span>
-          </h2>
-          <p>Explore gene expression across gonodendron cell populations.</p>
-          <p class="viewer-status" id="expression-status">Single-nucleus viewer availability pending.</p>
-          <a class="viewer-link" id="expression-link" hidden>Open single-nucleus RNA-seq <span aria-hidden="true">↗</span></a>
-        </section>
-        <section>
-          <h2>
-            <svg viewBox="0 0 28 28" aria-hidden="true">
-              <path d="M3 4v21h21M7 6l14 14"/>
-              <path fill="currentColor" stroke="none" d="M5 4h5v5H5zm6 6h5v5h-5zm6 6h5v5h-5z"/><path fill="currentColor" opacity=".5" stroke="none" d="M11 4h5v5h-5zm-6 6h5v5H5zm12 0h5v5h-5zm-6 6h5v5h-5z"/>
-            </svg>
-            <span>Hi-C contact map</span>
-          </h2>
-          <p>Explore how genomic regions contact one another in an interactive heatmap.</p>
-          <p class="viewer-status" id="hic-availability">Hi-C map unavailable on this site.</p>
-          <a class="viewer-link" id="hic-link" href="./hic/" hidden>Open Hi-C viewer <span aria-hidden="true">→</span></a>
-        </section>
-      </nav>
+      <div class="portal-links">
+        <nav class="viewers" aria-label="Atlas viewers">
+          <section>
+            <h2>
+              <svg viewBox="0 0 28 28" aria-hidden="true">
+                <path d="M5 2c0 14 18 10 18 24M23 2C23 16 5 12 5 26M6 5h16M8 9h12M8 19h12M6 23h16"/>
+              </svg>
+              <span>Genome browser</span>
+            </h2>
+            <p>Explore reference sequence, gene annotations, chromatin accessibility, and CpG methylation.</p>
+            <a class="viewer-link" href="./genome-browser/">Open genome browser <span aria-hidden="true">→</span></a>
+          </section>
+          <section>
+            <h2>
+              <svg viewBox="0 0 28 28" aria-hidden="true">
+                <path d="M25 14c1 6-5 12-11 11S2 21 3 14 7 3 14 3s10 4 11 11Z"/>
+                <circle cx="13" cy="15" r="5"/><path d="M18 8h.1M21 13h.1M9 7h.1M19 20h.1"/>
+              </svg>
+              <span>Single-nucleus <span class="assay-name">RNA-seq</span></span>
+            </h2>
+            <p>Explore gene expression across gonodendron cell populations.</p>
+            <p class="viewer-status" id="expression-status">Single-nucleus viewer availability pending.</p>
+            <a class="viewer-link" id="expression-link" hidden>Open single-nucleus RNA-seq <span aria-hidden="true">↗</span></a>
+          </section>
+          <section>
+            <h2>
+              <svg viewBox="0 0 28 28" aria-hidden="true">
+                <path d="M3 4v21h21M7 6l14 14"/>
+                <path fill="currentColor" stroke="none" d="M5 4h5v5H5zm6 6h5v5h-5zm6 6h5v5h-5z"/><path fill="currentColor" opacity=".5" stroke="none" d="M11 4h5v5h-5zm-6 6h5v5H5zm12 0h5v5h-5zm-6 6h5v5h-5z"/>
+              </svg>
+              <span>Hi-C contact map</span>
+            </h2>
+            <p>Explore how genomic regions contact one another in an interactive heatmap.</p>
+            <p class="viewer-status" id="hic-availability">Hi-C map unavailable on this site.</p>
+            <a class="viewer-link" id="hic-link" href="./hic/" hidden>Open Hi-C viewer <span aria-hidden="true">→</span></a>
+          </section>
+        </nav>
+        <footer>
+          <a href="https://www.biorxiv.org/content/10.64898/2026.08.01.742136v1">Study</a>
+          <a href="https://github.com/jesgj/Putric_multiomics_portal#data-and-citation">Data &amp; citation</a>
+        </footer>
+      </div>
     </main>
     <button class="motion-toggle" type="button" aria-label="Pause motion" hidden>
       <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">

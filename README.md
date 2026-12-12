@@ -24,7 +24,7 @@ The study includes no ATAC-seq samples for the pneumatophore. Tentacle samples a
 
 ## Comparing a locus across structures
 
-The genome browser uses the *P. utriculus* **v1.0** assembly (Dec23 coordinates, approximately 3.12 Gb across 5,236 scaffolds). Search for `SPG7` to explore a locus. Gene arrows run from 5′ to 3′ and blocks mark exons.
+The genome browser uses the *P. utriculus* **v1.0** assembly (Dec23 coordinates, approximately 3.12 Gb across 5,236 scaffolds). Search for `SPG7` and choose **`mikado.scaffold_1G17`** on `scaffold_1`. The other match is on `scaffold_97`. [Open the example region with gonodendron RNA-seq](https://jesgj.github.io/Putric_multiomics_portal/genome-browser/?locus=scaffold_1%3A8759-124965&rna=GD). Gene arrows run from 5′ to 3′ and blocks mark exons.
 
 For a developmental comparison, select developing and mature gastrozooids (DGZ and GZ). Compare RNA coverage on the transcribed strand, then examine accessibility near the 5′ end and methylation across the gene body. Switch to **Replicates** to see whether both samples support the pattern.
 
@@ -46,7 +46,7 @@ Watch the full walkthrough below (1 min 37 s, English captions).
 
 https://github.com/user-attachments/assets/57580e20-6779-474d-85e9-6c24f9e92db8
 
-1. **Genome browser** — Select **GD** under **RNA-seq structures**, click **Apply**, then search for `SPG7`. Compare strand-specific RNA coverage with accessibility and methylation. Open **Track colors** to customize the plot before exporting it.
+1. **Genome browser** — Select **GD** under **RNA-seq structures**, click **Apply**, then search for `SPG7` and select `mikado.scaffold_1G17`. Compare strand-specific RNA coverage with accessibility and methylation. Open **Track colors** to customize the plot before exporting it.
 2. **Single-nucleus RNA-seq** — Explore the gonodendron UMAP by cell type. Choose **Seurat cluster** to see how the same nuclei group by cluster.
 3. **Hi-C contact map** — Start with the whole genome, enter `scaffold_2`, adjust the color threshold and zoom in along the diagonal.
 
