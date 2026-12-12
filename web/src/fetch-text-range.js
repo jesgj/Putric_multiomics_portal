@@ -1,3 +1,5 @@
+import { scheduleRead } from "./ebi-queue.js";
+
 const MAX_ATTEMPTS = 4;
 const BASE_DELAY_MS = 500;
 const MAX_DELAY_MS = 15_000;
@@ -20,7 +22,7 @@ function parseRetryAfter(value) {
  * @param {number} attempt 1-based attempt number
  * @param {number | undefined} retryAfterMs
  */
-function retryDelay(attempt, retryAfterMs) {
+export function retryDelay(attempt, retryAfterMs) {
   if (retryAfterMs !== undefined) return Math.min(MAX_DELAY_MS, retryAfterMs);
   const exponential = Math.min(MAX_DELAY_MS, BASE_DELAY_MS * 2 ** (attempt - 1));
   // Jitter avoids synchronized retries from many tracks.
@@ -37,7 +39,7 @@ async function cancelBody(response) {
  * @param {number} milliseconds
  * @param {AbortSignal} signal
  */
-function sleep(milliseconds, signal) {
+export function sleep(milliseconds, signal) {
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
       reject(signal.reason);
@@ -72,26 +74,28 @@ export async function fetchTextRange(url, label, size, start, end, signal) {
     let body;
     try {
       signal.throwIfAborted();
-      const response = await fetch(url, {
-        headers: { Range: range },
-        credentials: "omit",
-        signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-      });
-      if (response.status !== 206) {
-        retryAfterMs = parseRetryAfter(response.headers.get("Retry-After"));
-        await cancelBody(response);
-        if (response.status === 429 || response.status >= 500) {
-          throw new TypeError(`Server returned HTTP ${response.status}`);
+      body = await scheduleRead(url, signal, async () => {
+        const response = await fetch(url, {
+          headers: { Range: range },
+          credentials: "omit",
+          signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+        });
+        if (response.status !== 206) {
+          retryAfterMs = parseRetryAfter(response.headers.get("Retry-After"));
+          await cancelBody(response);
+          if (response.status === 429 || response.status >= 500) {
+            throw new TypeError(`Server returned HTTP ${response.status}`);
+          }
+          throw new Error(`expected HTTP 206, received ${response.status}`);
         }
-        throw new Error(`expected HTTP 206, received ${response.status}`);
-      }
-      const actualRange = response.headers.get("Content-Range");
-      const actualLength = response.headers.get("Content-Length");
-      if ((actualRange && actualRange !== contentRange) || (actualLength && Number(actualLength) !== expectedLength)) {
-        await cancelBody(response);
-        throw new Error("Server returned an unexpected byte range");
-      }
-      body = await response.arrayBuffer();
+        const actualRange = response.headers.get("Content-Range");
+        const actualLength = response.headers.get("Content-Length");
+        if ((actualRange && actualRange !== contentRange) || (actualLength && Number(actualLength) !== expectedLength)) {
+          await cancelBody(response);
+          throw new Error("Server returned an unexpected byte range");
+        }
+        return response.arrayBuffer();
+      });
     } catch (error) {
       signal.throwIfAborted();
       const retryable = error instanceof TypeError || error.name === "TimeoutError";

@@ -199,7 +199,7 @@ export function studyGenomeSpec(assetUrl, replicates, perTrackAtac = false, sele
           const title = `ATAC ${label}`;
           const signal = !replicates && meanAtacFromReplicates
             ? { type: "meanBigWig", mean: true, url: [1, 2].map((rep) => assetUrl(`ATAC_${sample}_${rep}.bw`)) }
-            : { type: "bigwig", url: assetUrl(`ATAC_${sample}${replicates ? "" : "_mean"}.bw`) };
+            : { type: "meanBigWig", mean: false, url: assetUrl(`ATAC_${sample}${replicates ? "" : "_mean"}.bw`) };
           return [
             {
               name: `signal_${sample}`,

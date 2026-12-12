@@ -1,5 +1,7 @@
 import { registerLazyDataSource } from "@genome-spy/core/data/sources/lazy/lazyDataSourceRegistry.js";
 import BigWigSource from "@genome-spy/core/data/sources/lazy/bigWigSource.js";
+import { isEbi, scheduleRead } from "./ebi-queue.js";
+import { retryDelay, sleep } from "./fetch-text-range.js";
 import { rnaWindowLimit } from "./study-genome.js";
 
 // Each chunk covers a single contig. Split at every boundary so that
@@ -25,7 +27,38 @@ export function meanBigWigIntervals(features, replicateCount) {
   return result;
 }
 
+function queuedFileClass(RemoteFile) {
+  return class extends RemoteFile {
+    async read(length, position, opts = {}) {
+      if (!isEbi(this.url)) return super.read(length, position, opts);
+      const signal = opts.signal ?? new AbortController().signal;
+      for (let attempt = 1; ; attempt++) {
+        try {
+          return await scheduleRead(this.url, signal, () => super.read(length, position, {
+            ...opts, signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+          }));
+        } catch (error) {
+          signal.throwIfAborted();
+          if (attempt >= 3 || !(error.cause instanceof TypeError || error.name === "TimeoutError")) throw error;
+          await sleep(retryDelay(attempt), signal);
+        }
+      }
+    }
+  };
+}
+
 class MeanBigWigSource extends BigWigSource {
+  // Inject the queue at the file level so header and index reads count too.
+  setupUrlLoading(options) {
+    super.setupUrlLoading({
+      ...options,
+      async loadModules() {
+        const modules = await options.loadModules();
+        return { ...modules, RemoteFile: queuedFileClass(modules.RemoteFile) };
+      },
+    });
+  }
+
   async loadWindow(domain, handles, signal) {
     if (!this.params.mean) return super.loadWindow(domain, handles, signal);
     if (handles.length !== this.params.url.length) {
