@@ -38,9 +38,9 @@ The **single-nucleus RNA-seq atlas** contains 5,573 nuclei, 19 Seurat clusters a
 
 ## Atlas demo
 
-[**Watch the atlas walkthrough**](documentation/atlas-demo.webm?raw=true) · 1 min 37 s · WebM · 1440 × 900 · English captions
+Watch the full walkthrough below (1 min 37 s, English captions).
 
-[![Open the walkthrough of the Physalia utriculus portal and its three viewers](documentation/atlas-demo.jpg)](documentation/atlas-demo.webm?raw=true)
+https://github.com/user-attachments/assets/57580e20-6779-474d-85e9-6c24f9e92db8
 
 1. **Genome browser** — Select **GD** under **RNA-seq structures**, click **Apply**, then search for `SPG7`. Compare strand-specific RNA coverage with accessibility and methylation. Open **Track colors** to customize the plot before exporting it.
 2. **Single-nucleus RNA-seq** — Explore the gonodendron UMAP by cell type. Choose **Seurat cluster** to see how the same nuclei group by cluster.
