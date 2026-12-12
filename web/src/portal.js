@@ -1,4 +1,4 @@
-import "./portal.css";
+import "./home.css";
 
 const releaseStatus = document.querySelector("#release-status");
 
@@ -11,11 +11,8 @@ if (import.meta.env.DEV) showHicLink();
 
 const motionToggle = document.querySelector(".motion-toggle");
 
-motionToggle.addEventListener("click", () => {
-  const paused = document.body.classList.toggle("motion-paused");
-  motionToggle.textContent = paused ? "Resume motion" : "Pause motion";
-});
-motionToggle.hidden = false;
+const ocean = document.querySelector(".ocean img");
+import("./ocean.js").then(({ animateOcean }) => animateOcean(ocean, motionToggle)).catch(console.warn);
 
 async function loadAtlasConfig() {
   const response = await fetch(`${import.meta.env.BASE_URL}config/atlas.json`);
@@ -45,3 +42,13 @@ loadAtlasConfig().catch((error) => {
   console.error(error);
   releaseStatus.textContent = "Atlas configuration could not be loaded.";
 });
+
+const allowReflection = matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)");
+for (const panel of document.querySelectorAll(".viewers section")) {
+  panel.addEventListener("pointermove", (event) => {
+    if (!allowReflection.matches) return;
+    const rect = panel.getBoundingClientRect();
+    panel.style.setProperty("--x", `${event.clientX - rect.left}px`);
+    panel.style.setProperty("--y", `${event.clientY - rect.top}px`);
+  });
+}

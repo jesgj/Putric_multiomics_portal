@@ -10,50 +10,57 @@
     <script type="module" src="/src/portal.js"></script>
   </head>
   <body class="atlas-home">
-    <div class="underwater" aria-hidden="true">
-      <span style="--x: 8%; --size: 0.6rem; --duration: 19s; --delay: -6s"></span>
-      <span style="--x: 18%; --size: 1.15rem; --duration: 26s; --delay: -15s"></span>
-      <span style="--x: 34%; --size: 0.45rem; --duration: 22s; --delay: -5s"></span>
-      <span style="--x: 57%; --size: 0.8rem; --duration: 24s; --delay: -17s"></span>
-      <span style="--x: 72%; --size: 0.5rem; --duration: 17s; --delay: -6s"></span>
-      <span style="--x: 85%; --size: 1.3rem; --duration: 28s; --delay: -12s"></span>
-      <span style="--x: 93%; --size: 0.68rem; --duration: 21s; --delay: -16s"></span>
-      <span style="--x: 97%; --size: 0.38rem; --duration: 15s; --delay: -4s"></span>
+    <div class="ocean" aria-hidden="true">
+      <img src="%BASE_URL%images/physalia-blue.webp" alt="" fetchpriority="high">
     </div>
     <main>
-      <div class="species-art" aria-hidden="true">
-        <img class="species-engraving" src="%BASE_URL%images/physalia-engraving.webp" width="500" height="922" fetchpriority="low" alt="">
-      </div>
-      <header class="atlas-hero">
-        <div>
-          <h1><i>Physalia utriculus</i><span>Multi-omics Data Portal</span></h1>
-          <p class="intro">Explore the genome, chromatin contacts, and single-nucleus gene expression of <i>Physalia utriculus</i>.</p>
-          <p id="release-status" role="status">Study release in preparation.</p>
-        </div>
+      <header>
+        <h1><span>Multi-omics Data Portal</span><i>Physalia utriculus</i></h1>
+        <p class="intro">Explore the genome, chromatin contacts, and single-nucleus gene expression of <i>Physalia utriculus</i>.</p>
+        <p id="release-status" role="status">Study release in preparation.</p>
       </header>
       <nav class="viewers" aria-label="Atlas viewers">
         <section>
-          <h2>Genome browser</h2>
+          <h2>
+            <svg viewBox="0 0 28 28" aria-hidden="true">
+              <path d="M5 2c0 14 18 10 18 24M23 2C23 16 5 12 5 26M6 5h16M8 9h12M8 19h12M6 23h16"/>
+            </svg>
+            <span>Genome browser</span>
+          </h2>
           <p>Explore reference sequence, gene annotations, chromatin accessibility, and CpG methylation.</p>
           <a class="viewer-link" href="./genome-browser/">Open genome browser <span aria-hidden="true">→</span></a>
         </section>
         <section>
-          <h2>Single-nucleus <span class="assay-name">RNA-seq</span></h2>
+          <h2>
+            <svg viewBox="0 0 28 28" aria-hidden="true">
+              <path d="M25 14c1 6-5 12-11 11S2 21 3 14 7 3 14 3s10 4 11 11Z"/>
+              <circle cx="13" cy="15" r="5"/><path d="M18 8h.1M21 13h.1M9 7h.1M19 20h.1"/>
+            </svg>
+            <span>Single-nucleus <span class="assay-name">RNA-seq</span></span>
+          </h2>
           <p>Explore gene expression across gonodendron cell populations.</p>
           <p class="viewer-status" id="expression-status">Single-nucleus viewer availability pending.</p>
           <a class="viewer-link" id="expression-link" hidden>Open single-nucleus RNA-seq <span aria-hidden="true">↗</span></a>
         </section>
         <section>
-          <h2>Hi-C contact map</h2>
+          <h2>
+            <svg viewBox="0 0 28 28" aria-hidden="true">
+              <path d="M3 4v21h21M7 6l14 14"/>
+              <path fill="currentColor" stroke="none" d="M5 4h5v5H5zm6 6h5v5h-5zm6 6h5v5h-5z"/><path fill="currentColor" opacity=".5" stroke="none" d="M11 4h5v5h-5zm-6 6h5v5H5zm12 0h5v5h-5zm-6 6h5v5h-5z"/>
+            </svg>
+            <span>Hi-C contact map</span>
+          </h2>
           <p>Explore how genomic regions contact one another in an interactive heatmap.</p>
           <p class="viewer-status" id="hic-availability">Hi-C map unavailable on this site.</p>
           <a class="viewer-link" id="hic-link" href="./hic/" hidden>Open Hi-C viewer <span aria-hidden="true">→</span></a>
         </section>
       </nav>
     </main>
-    <footer class="atlas-footer">
-      <p class="art-credit">Illustration adapted from <a href="https://commons.wikimedia.org/wiki/File:FMIB_50115_Physalia_utriculus_(Eschscholtz).jpeg">Charles Bevalet, 1868</a> · Freshwater and Marine Image Bank, University of Washington</p>
-      <button class="motion-toggle" type="button" hidden>Pause motion</button>
-    </footer>
+    <button class="motion-toggle" type="button" aria-label="Pause motion" hidden>
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+        <path class="pause" d="M3 2h3v12H3zm7 0h3v12h-3z"/>
+        <path class="play" d="M4 2l10 6-10 6z"/>
+      </svg>
+    </button>
   </body>
 </html>

@@ -1,0 +1,245 @@
+:root {
+  font: 100%/1.5 system-ui, sans-serif;
+  color: #f5fbff;
+  background: #020b17;
+}
+
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  isolation: isolate;
+}
+
+.ocean {
+  position: absolute;
+  inset: 0 0 auto;
+  height: clamp(42rem, 100svh, 73vw);
+  overflow: hidden;
+  z-index: -1;
+  mask-image: linear-gradient(black 54%, transparent);
+}
+
+.ocean :is(img, canvas) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 84% 32%;
+}
+
+.ocean canvas { position: absolute; inset: 0; }
+
+main {
+  padding-bottom: clamp(2rem, 6svh, 5rem);
+  width: min(88%, 84rem);
+  margin-inline: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+h1 {
+  margin: 0;
+  padding-top: clamp(3rem, 9svh, 8vw);
+  min-height: clamp(16rem, 36svh, 27vw);
+  font: italic clamp(3rem, 5.6vw, 6rem)/1.1 Georgia, serif;
+  letter-spacing: -.045em;
+}
+
+h1 span {
+  display: block;
+  font: 600 .78rem/1.5 system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .24em;
+  color: #b6e4ff;
+  margin-bottom: .8rem;
+}
+
+.intro {
+  text-wrap: balance;
+  max-width: min(42vw, 31rem);
+  font-size: clamp(1rem, 1.4vw, 1.3rem);
+  margin: 0;
+}
+
+#release-status, .viewer-status {
+  color: #aec4d6;
+  font-size: .82rem;
+}
+
+#release-status { margin: .8rem 0 2.5rem; }
+
+nav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1rem, 1.6vw, 1.6rem);
+}
+
+.viewers section {
+  --tint: 120 222 255;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(1.2rem, 1.95vw, 2rem);
+  border-radius: 1.85rem;
+  background:
+    radial-gradient(ellipse at 12% -25%, rgb(var(--tint) / .23), transparent 67%),
+    radial-gradient(ellipse at 100% 120%, rgb(var(--tint) / .14), transparent 58%),
+    linear-gradient(135deg, #bedfff1c, #06193266 65%, #588ebb26);
+  backdrop-filter: blur(13px) saturate(155%);
+  box-shadow:
+    inset 0 1px 3px #ebfdff80,
+    inset 0 -2px 6px #93dbff30,
+    inset 0 0 18px #addffe0c,
+    0 14px 28px #000b1d55;
+}
+
+.viewers section:nth-child(2) { --tint: 173 174 255; }
+.viewers section:nth-child(3) { --tint: 102 242 225; }
+
+/* Two opposing highlights trace the curved rim. */
+.viewers section::before,
+.viewers section::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.viewers section::before {
+  padding: 1px;
+  background: linear-gradient(145deg, #f7fffff2, #beeaff47 24%, #b4e5ff29 63%, #cdfaffb0);
+  mask: linear-gradient(white 0 0) content-box, linear-gradient(white 0 0);
+  mask-composite: exclude;
+}
+
+.viewers section::after {
+  background: radial-gradient(15rem circle at var(--x, 30%) var(--y, 0%), rgb(var(--tint) / .17), transparent);
+  opacity: 0;
+}
+
+h2 {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  margin: 0;
+  font-size: clamp(1.1rem, 1.6vw, 1.55rem);
+  font-weight: 550;
+  line-height: 1.2;
+  letter-spacing: -.03em;
+}
+
+h2 svg {
+  flex: none;
+  width: 1.7rem;
+  height: 1.7rem;
+  color: rgb(var(--tint));
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 6px rgb(var(--tint) / .35));
+}
+
+.assay-name { white-space: nowrap; }
+
+section p {
+  margin: .9rem 0 1.3rem;
+  color: #d3e2ef;
+  font-size: .94rem;
+  text-wrap: pretty;
+}
+
+.viewer-status { margin-block: auto 0; }
+
+.viewer-link:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: .65rem;
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  margin-top: auto;
+  padding: .5rem .95rem;
+  border: 1px solid rgb(var(--tint) / .4);
+  border-radius: 2rem;
+  background: linear-gradient(145deg, rgb(var(--tint) / .17), #c8efff08);
+  box-shadow: inset 0 1px 1px #efffff59, inset 0 -1px 3px #bdefff1a;
+  color: #f3fbff;
+  font-size: .85rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.viewer-link span {
+  color: rgb(var(--tint));
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.viewer-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 1.85rem;
+}
+
+:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+
+.viewers section:has(.viewer-link:is(:hover, :focus-visible))::after { opacity: 1; }
+.viewer-link:is(:hover, :focus-visible) { background-color: rgb(var(--tint) / .14); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .viewers section::after, .viewer-link { transition: opacity .25s, background-color .25s; }
+  .viewer-link span { transition: transform .25s; }
+  .viewer-link:is(:hover, :focus-visible) span { transform: translateX(.2rem); }
+}
+
+@media (forced-colors: active) {
+  .viewers section { outline: 1px solid CanvasText; }
+}
+
+.motion-toggle {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  border: 1px solid #d5f2ff55;
+  background: #04183177;
+  color: #e0f6ff;
+  cursor: pointer;
+}
+
+.motion-toggle svg { vertical-align: middle; }
+.motion-toggle:hover { background: #163c5bcc; }
+.motion-toggle.paused .pause,
+.motion-toggle:not(.paused) .play { display: none; }
+
+@media (max-width: 56rem), (max-aspect-ratio: 1/1) {
+  .ocean { height: 85vw; }
+  .ocean :is(img, canvas) { object-position: 96% center; }
+  h1 { padding-top: 63vw; min-height: 0; font-size: 10vw; }
+  .intro { max-width: 32rem; margin-top: 1rem; }
+  nav { grid-template-columns: 1fr; gap: 1rem; }
+}
+
+@media (min-width: 56rem) and (max-width: 66rem) and (aspect-ratio > 1/1) {
+  .viewers section { padding: 1.05rem; }
+  h2 { min-height: 2.4em; }
+  .viewer-link:not([hidden]) { gap: .35rem; padding-inline: .7rem; font-size: .8rem; }
+}
+
+@media (min-width: 56rem) and (max-height: 48rem) and (aspect-ratio > 1/1) {
+  #release-status { margin-bottom: 1.25rem; }
+  .viewers section { padding-block: 1.05rem; }
+  section p { margin-block: .65rem 1rem; }
+  main { padding-bottom: 2rem; }
+}

@@ -1,0 +1,157 @@
+#version 300 es
+precision highp float;
+
+uniform float time;
+uniform vec4 scene;      // centre x, waterline y, half length, daylight
+uniform vec2 shadow;     // submerged opaque zooid cluster horizontal extent
+uniform vec2 source;     // bright cloud-gap light source UV
+uniform bool particles;
+
+const float crop = 0.955;
+const float aspect = 1672.0 / 941.0;
+const int NUM_WAVES = 6;
+
+uniform vec4 waves[NUM_WAVES]; // (kx, kz, amplitude, phase - omega*time)
+uniform vec4 pose;             // surge, heave, pitch, elastic bladder flex
+uniform vec3 camera;           // bob parallax, rigid roll, rigid pitch
+uniform float waterline[33];
+
+// Smooth Catmull-Rom interpolation of the dome-port waterline profile (pixels).
+float lineHeight(float u) {
+  float index = clamp(u * 32.0, 0.0, 31.9999);
+  int i = int(index);
+  float f = fract(index);
+  float a = waterline[max(0, i - 1)];
+  float b = waterline[i];
+  float c = waterline[i + 1];
+  float d = waterline[min(32, i + 2)];
+  return b + 0.5 * f * ((c - a) + f * ((2.0 * a - 5.0 * b + 4.0 * c - d) + f * (3.0 * (b - c) + d - a)));
+}
+
+// Exact sRGB <-> linear light conversions with gentle filmic highlight shoulder.
+vec3 toLinear(vec3 c) {
+  vec3 lo = c / 12.92;
+  vec3 hi = pow((c + 0.055) / 1.055, vec3(2.4));
+  return mix(hi, lo, lessThanEqual(c, vec3(0.04045)));
+}
+
+vec3 toSrgb(vec3 c) {
+  c = max(c, vec3(0.0));
+  vec3 rolled = c / (1.0 + max(c - 0.85, vec3(0.0)) * 0.45);
+  vec3 lo = rolled * 12.92;
+  vec3 hi = 1.055 * pow(rolled, vec3(1.0 / 2.4)) - 0.055;
+  return clamp(mix(hi, lo, lessThanEqual(rolled, vec3(0.0031308))), 0.0, 1.0);
+}
+
+// Directional gravity wave elevation and slope. Screen +y is downward (crest < 0).
+vec3 swell(vec2 p) {
+  vec3 sea = vec3(0.0);
+  for (int i = 0; i < NUM_WAVES; ++i) {
+    vec4 w = waves[i];
+    float angle = dot(w.xy, p) + w.w;
+    sea += w.z * vec3(sin(angle), w.xy * cos(angle));
+  }
+  return sea;
+}
+
+// Analytical surface curvature at the refracted air-water entry point.
+// Positive d2(eta)/dx2 (with +y downward) corresponds to a convex crest focusing light.
+float swellCurvature(vec2 p) {
+  float curv = 0.0;
+  for (int i = 0; i < NUM_WAVES; ++i) {
+    vec4 w = waves[i];
+    float angle = dot(w.xy, p) + w.w;
+    curv += -w.z * dot(w.xy, w.xy) * sin(angle);
+  }
+  // Short gravity-capillary surface lenses that split sunlight into moving caustic curtains.
+  curv += 0.24 * sin(dot(p, vec2(17.5, 11.2)) - 4.7 * time + 0.6);
+  curv += 0.19 * sin(dot(p, vec2(-23.0, 16.4)) - 5.6 * time + 2.1);
+  curv += 0.14 * sin(dot(p, vec2(34.0, -19.5)) - 6.9 * time + 3.9);
+  curv += 0.10 * sin(dot(p, vec2(-44.0, 27.0)) - 8.2 * time + 1.2);
+  return curv;
+}
+
+// Rigid camera roll and pitch rotate/shift sky, horizon, and water together (no horizon seam).
+vec2 applyCameraRig(vec2 frame) {
+  vec2 rel = (frame - vec2(0.5, scene.y)) * vec2(aspect, 1.0);
+  float cr = cos(camera.y);
+  float sr = sin(camera.y);
+  vec2 rot = vec2(rel.x * cr - rel.y * sr, rel.x * sr + rel.y * cr);
+  return vec2(0.5, scene.y) + rot / vec2(aspect, 1.0) + vec2(0.0, camera.z);
+}
+
+vec2 invertCameraRig(vec2 world) {
+  vec2 rel = (world - vec2(0.5, scene.y) - vec2(0.0, camera.z)) * vec2(aspect, 1.0);
+  float cr = cos(camera.y);
+  float sr = sin(camera.y);
+  vec2 rot = vec2(rel.x * cr + rel.y * sr, -rel.x * sr + rel.y * cr);
+  return vec2(0.5, scene.y) + rot / vec2(aspect, 1.0);
+}
+
+float shaft(float offset, float width) {
+  float r = offset / width;
+  return exp(-r * r);
+}
+
+// Refracted volumetric crepuscular rays and wave-focused caustic sheets in linear light.
+// Traces backward from underwater point `world` to the true air-water entry point.
+vec3 scattering(vec2 world, float depth, out float causticIntensity) {
+  causticIntensity = 0.0;
+  if (depth <= 0.005) return vec3(0.0);
+
+  float skyHeight = max(0.24, scene.y - source.y + 0.07);
+  float dxFromSource = (world.x - source.x) * aspect;
+
+  // First-order Snell entry point on the mean surface, then refine using local wave normal.
+  float entryOffset = dxFromSource * skyHeight / (skyHeight + depth / 1.333);
+  vec2 entryColony = vec2(entryOffset + (source.x - scene.x) * aspect, 0.0);
+  vec3 entrySea = swell(entryColony);
+
+  // Upward surface normal in (X, Z, +Y_down) coordinates is normalize(sea.yz, -1).
+  vec3 normal = normalize(vec3(entrySea.yz, -1.0));
+  vec3 incident = normalize(vec3(entryOffset, 0.14, skyHeight));
+  vec3 ray = refract(incident, normal, 1.0 / 1.333);
+
+  // Exact refracted surface entry coordinate where this light ray crossed the waves.
+  float entryX = dxFromSource - depth * (ray.x / max(ray.z, 0.25));
+  float entryUVx = source.x + entryX / aspect;
+  vec2 surfacePt = vec2((entryUVx - scene.x) * aspect, -0.05 * depth);
+
+  // Shadow cast by the opaque submerged zooid cluster, projected along the refracted ray
+  // with a penumbra that softens naturally with depth.
+  float penumbra = 0.024 + 0.068 * depth;
+  float shadowEdge = max(shadow.x - entryUVx, entryUVx - shadow.y);
+  float visibility = smoothstep(-0.008, penumbra, shadowEdge);
+
+  // Wave-lens caustic focusing: convex wave crests concentrate light into bright curtains.
+  float curv = swellCurvature(surfacePt);
+  float focusGain = 1.0 / max(0.42, 1.0 - clamp(curv * (0.28 + 0.55 * depth), -0.55, 0.58));
+  float causticWave = smoothstep(0.68, 1.75, focusGain);
+
+  // Natural angular light envelope matching the storm-cloud break above the colony.
+  float spread = skyHeight + depth * 0.78;
+  float u = entryX / spread;
+  float cloudGap =
+      0.50 * shaft(u - 0.34, 0.15)
+    + 0.34 * shaft(u - 0.52, 0.11)
+    + 0.26 * shaft(u + 0.30, 0.16)
+    + 0.15 * shaft(u + 0.54, 0.13)
+    + 0.16 * shaft(u - 0.16, 0.09);
+
+  // Fine drifting surface-wave shafts modulated by the local curvature lens.
+  float rippleCurtains =
+      0.42 * pow(0.5 + 0.5 * sin(entryX * 26.0 - 2.6 * time + entrySea.y * 8.0), 3.0)
+    + 0.34 * pow(0.5 + 0.5 * sin(entryX * 43.0 + 3.4 * time - entrySea.z * 6.0 + 1.7), 4.0)
+    + 0.24 * pow(0.5 + 0.5 * sin(entryX * 71.0 - 4.8 * time + 0.9), 4.0);
+
+  float path = depth / max(ray.z, 0.25);
+  // Pelagic oceanic Beer-Lambert spectral absorption (red attenuates fastest, cyan-blue deepest).
+  vec3 transmission = smoothstep(0.015, 0.085, depth) * exp(-vec3(6.8, 3.6, 2.4) * path);
+  vec3 tint = mix(vec3(0.42, 0.34, 0.20), vec3(0.055, 0.36, 0.64), scene.w);
+
+  causticIntensity = visibility * (0.35 + 0.95 * causticWave) * (0.45 + 0.85 * rippleCurtains)
+                   * exp(-2.8 * path) * smoothstep(0.01, 0.07, depth);
+
+  float curtain = cloudGap * (0.38 + 0.72 * causticWave + 0.55 * rippleCurtains);
+  return tint * curtain * 0.22 * visibility * transmission * scene.w;
+}
